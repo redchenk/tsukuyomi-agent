@@ -18,6 +18,10 @@ export {
   buildTtsProfile
 } from './adapters/tts';
 export {
+  HermesRuntimeManager,
+  mapHermesStatus
+} from './HermesRuntimeManager';
+export {
   buildMemoryProfile,
   buildMemorySyncEnvelope
 } from './adapters/memory';

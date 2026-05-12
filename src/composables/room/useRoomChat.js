@@ -1,9 +1,20 @@
 import { nextTick, onBeforeUnmount, ref } from 'vue';
 import { emit, listen } from '@tauri-apps/api/event';
 import { defaultKnowledgeEntries } from '../../constants/room/knowledgeEntries';
-import { requestHermesAgent, shouldUseHermes } from '../../services/hermes';
+import { HermesRuntimeManager } from '../../services/hermes';
+import {
+  MESSAGE_MODES,
+  classifyMessage,
+  normalizeMessageMode,
+  pendingText,
+  routeLabel,
+  routeMessage,
+  routeUsesHermes,
+  statusLabel
+} from '../../services/messageRouter';
 import { readJson, writeJson } from '../../services/room/roomStorage';
 import { getLocalMemoryUserKey, saveLocalMemory, searchLocalMemories } from '../../services/room/localMemory';
+import { saveTaskRecord } from '../../services/tasks/taskStorage';
 
 function uid() {
   return `msg-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -11,6 +22,9 @@ function uid() {
 
 const CHAT_HISTORY_KEY = 'roomChatHistory';
 const CHAT_HISTORY_EVENT = 'tsukuyomi:room-chat-history-updated';
+const MESSAGE_MODE_KEY = 'tsukuyomiMessageMode';
+export const ROOM_CHAT_DRAFT_KEY = 'tsukuyomiRoomChatDraft';
+export const ROOM_CHAT_DRAFT_EVENT = 'tsukuyomi:room-chat-draft';
 
 function isDesktopRuntime() {
   return typeof window !== 'undefined' && Boolean(window.__TAURI_INTERNALS__);
@@ -587,23 +601,10 @@ async function buildRoomContext(message, image, llmSettings, options = {}) {
   return context.filter(Boolean).join('\n\n');
 }
 
-function buildAgentRouteRequest(message, image) {
-  const text = String(message || '').trim();
-  const forceHermes = /^\/agent\b/i.test(text);
-  const content = forceHermes ? text.replace(/^\/agent\b\s*/i, '').trim() : text;
-  return {
-    message: content || text,
-    forceHermes,
-    requiresVision: Boolean(image && /(图片|图像|识别|分析|视觉|vision|image)/i.test(text)),
-    requiresWeb: /(\u641c\u7d22|\u67e5\u627e|\u67e5\u4e00\u4e0b|\u6700\u65b0|\u65b0\u95fb|\u7f51\u9875|\u5b98\u7f51|web|search|browse)/i.test(text),
-    requiresPlanning: /(\u8ba1\u5212|\u89c4\u5212|\u6b65\u9aa4|\u5de5\u4f5c\u6d41|plan|workflow)/i.test(text),
-    requiresTools: /(\u5de5\u5177|\u8c03\u7528|\u6267\u884c|agent|tool|execute|run)/i.test(text)
-  };
-}
-
 export function useRoomChat({ live2d }) {
   const messages = ref([]);
   const input = ref('');
+  const messageMode = ref(normalizeMessageMode(localStorage.getItem(MESSAGE_MODE_KEY) || 'auto'));
   const sending = ref(false);
   const imageAttachment = ref(null);
   const messageListRef = ref(null);
@@ -614,18 +615,76 @@ export function useRoomChat({ live2d }) {
   let unlistenChatHistory = null;
   let disposed = false;
 
+  function setMessageMode(mode) {
+    messageMode.value = normalizeMessageMode(mode);
+    localStorage.setItem(MESSAGE_MODE_KEY, messageMode.value);
+  }
+
+  function applyChatDraft(payload = {}) {
+    const text = String(payload.text || payload.input || '').trim();
+    const mode = normalizeMessageMode(payload.mode || messageMode.value);
+    setMessageMode(mode);
+    if (text) input.value = text;
+    if (payload.autoSend && text && !sending.value) {
+      nextTick(() => {
+        if (!disposed && input.value === text) send(text);
+      });
+    }
+  }
+
+  function consumePendingDraft() {
+    const raw = localStorage.getItem(ROOM_CHAT_DRAFT_KEY);
+    if (!raw) return false;
+    localStorage.removeItem(ROOM_CHAT_DRAFT_KEY);
+    try {
+      applyChatDraft(JSON.parse(raw));
+    } catch (_) {
+      applyChatDraft({ text: raw, mode: 'agent' });
+    }
+    return true;
+  }
+
+  function onDraftEvent(event) {
+    localStorage.removeItem(ROOM_CHAT_DRAFT_KEY);
+    applyChatDraft(event.detail || {});
+  }
+
+  function messageCapabilityLabel(message = {}) {
+    if (!message.mode || message.role === 'user') return '';
+    const status = message.status && message.status !== 'success' ? ` · ${statusLabel(message.status)}` : '';
+    return `${routeLabel(message.mode)}${status}`;
+  }
+
   function addMessage(role, content, options = {}) {
-    messages.value.push({ id: uid(), role, content: String(content || ''), image: options.image || null, createdAt: Date.now() });
+    const entry = {
+      id: options.id || uid(),
+      role,
+      content: String(content || ''),
+      image: options.image || null,
+      createdAt: options.createdAt || Date.now(),
+      mode: options.mode || '',
+      status: options.status || (options.pending ? 'pending' : 'success'),
+      pending: Boolean(options.pending),
+      metadata: options.metadata || null
+    };
+    messages.value.push(entry);
     nextTick(() => {
       if (messageListRef.value) messageListRef.value.scrollTop = messageListRef.value.scrollHeight;
     });
+    return entry;
   }
 
   function loadHistory() {
     const history = readJson(CHAT_HISTORY_KEY, []);
     messages.value = [];
     addMessage('system', 'Live2D is ready');
-    history.forEach((message) => addMessage(message.role, message.content));
+    history.forEach((message) => addMessage(message.role, message.content, {
+      image: message.image || null,
+      createdAt: message.createdAt || Date.now(),
+      mode: message.mode || '',
+      status: message.status || 'success',
+      metadata: message.metadata || null
+    }));
   }
 
   function reloadHistory() {
@@ -671,83 +730,204 @@ export function useRoomChat({ live2d }) {
       && typeof value.stopPropagation === 'function';
   }
 
+  async function saveExplicitMemory(message, route) {
+    const memorySettings = readJson('roomMemorySettings', { enabled: true });
+    if (memorySettings.enabled === false) {
+      return {
+        reply: '长期记忆现在是关闭的。我可以先陪你聊，之后在记忆设置里打开再帮你保存。',
+        status: 'fallback',
+        reason: '长期记忆未启用',
+        metadata: { memorySaved: false }
+      };
+    }
+    const content = String(message || '').replace(/^(请)?(记住|记忆|记一下|以后记得|remember)\s*[:：]?\s*/i, '').trim() || String(message || '').trim();
+    const summary = content.length > 80 ? `${content.slice(0, 80)}...` : content;
+    const token = localStorage.getItem('tsukuyomi_token') || '';
+    if (!token) {
+      const userKey = getLocalMemoryUserKey();
+      await saveLocalMemory(userKey, {
+        userKey,
+        type: 'preference',
+        summary: summary || '用户希望保存一条记忆',
+        content: content || message,
+        importance: 0.7,
+        confidence: 0.86,
+        tags: ['explicit', 'room-agent'],
+        metadata: { routeReason: route?.reason || '' }
+      });
+      return {
+        reply: `我记住了：${summary || content}`,
+        metadata: { memorySaved: true, memoryBackend: 'local' }
+      };
+    }
+    const response = await fetch('/api/room/memory', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ userMessage: message, assistantReply: `我记住了：${summary || content}`, explicit: true })
+    });
+    if (!response.ok) throw new Error(`记忆保存失败：HTTP ${response.status}`);
+    return {
+      reply: `我记住了：${summary || content}`,
+      metadata: { memorySaved: true, memoryBackend: 'server' }
+    };
+  }
+
   async function send(messageOverride = '') {
     if (isDomEvent(messageOverride)) messageOverride = '';
     const message = String(messageOverride || input.value || '').trim();
     const image = imageAttachment.value;
     if (!message && !image) return;
-    addMessage('user', message || '\u8bf7\u770b\u8fd9\u5f20\u56fe\u7247\u3002', { image });
+    const selectedMode = normalizeMessageMode(messageMode.value);
+    const route = classifyMessage({ text: message, image, mode: selectedMode });
+    const userMessage = addMessage('user', message || '\u8bf7\u770b\u8fd9\u5f20\u56fe\u7247\u3002', {
+      image,
+      mode: route.type,
+      status: 'success',
+      metadata: { selectedMode, routeReason: route.reason }
+    });
     input.value = '';
     imageAttachment.value = null;
     sending.value = true;
     const typingId = uid();
-    messages.value.push({ id: typingId, role: 'assistant', content: '\u6b63\u5728\u56de\u5e94...', pending: true, createdAt: Date.now() });
+    addMessage('assistant', pendingText(route.type), {
+      id: typingId,
+      pending: true,
+      mode: route.type,
+      status: 'pending',
+      metadata: { selectedMode, routeReason: route.reason }
+    });
 
     try {
       const settings = readJson('roomLLMSettings', {});
       const conversation = readJson(CHAT_HISTORY_KEY, []).slice(-12);
-      const agentRequest = buildAgentRouteRequest(message, image);
-      const hermesCandidate = shouldUseHermes(agentRequest);
-      const roomContext = await buildRoomContext(message, image, settings, { skipTools: hermesCandidate });
-      const systemPrompt = [settings.systemPrompt || roomSystemPrompt(), roomContext].filter(Boolean).join('\n\n');
-      const mcpEnhancedMessage = !hermesCandidate && roomContext && image && (settings.visionMode === 'mcp' || settings.visionMode === 'auto')
-        ? `${message || '\u8bf7\u770b\u8fd9\u5f20\u56fe\u7247\u3002'}\n\n\u4e0a\u4e0b\u6587\u5df2\u5305\u542b MCP \u5bf9\u56fe\u7247\u7684\u7406\u89e3\u7ed3\u679c\uff0c\u8bf7\u7ed3\u5408\u5b83\u56de\u7b54\u3002`
-        : message;
-      let result;
-      if (hermesCandidate) {
-        const hermesSettings = readJson('roomHermesSettings', { fallbackEnabled: true });
-        try {
-          const hermesResult = await requestHermesAgent({
-            ...agentRequest,
-            message: agentRequest.message || mcpEnhancedMessage || (image ? '\u8bf7\u770b\u8fd9\u5f20\u56fe\u7247\u3002' : ''),
+      const hermesSettings = readJson('roomHermesSettings', { fallbackEnabled: true });
+      const routeResult = await routeMessage({
+        text: message,
+        image,
+        mode: selectedMode,
+        route,
+        conversation,
+        settings,
+        fallbackEnabled: hermesSettings.fallbackEnabled !== false,
+        createRoomContext: ({ skipTools }) => buildRoomContext(message, image, settings, { skipTools }),
+        runMemory: async ({ route: activeRoute }) => saveExplicitMemory(message, activeRoute),
+        runAgent: async ({ route: activeRoute, roomContext }) => {
+          const hermesResult = await HermesRuntimeManager.request({
+            ...activeRoute.request,
+            kind: 'agent',
+            forceHermes: true,
+            requiresTools: true,
+            requiresPlanning: activeRoute.type === 'agent' || activeRoute.request.requiresPlanning,
+            requiresWeb: activeRoute.type === 'search' || activeRoute.request.requiresWeb,
+            requiresVision: activeRoute.type === 'vision' || activeRoute.request.requiresVision,
+            message: activeRoute.request.message || (image ? '\u8bf7\u770b\u8fd9\u5f20\u56fe\u7247\u3002' : ''),
             conversation,
             image,
             roomContext,
             llmSettings: settings
           });
           if (hermesResult?.used && hermesResult.reply) {
-            result = { reply: hermesResult.reply, model: 'hermes-agent' };
+            return {
+              reply: hermesResult.reply,
+              metadata: {
+                model: 'hermes-agent',
+                hermesRoute: hermesResult.route || activeRoute.type
+              }
+            };
           }
-        } catch (error) {
-          if (hermesSettings.fallbackEnabled === false) throw error;
-          console.warn('Hermes agent route failed, falling back to frontend chat:', error);
+          throw new Error(hermesResult?.reason || 'Hermes 暂未接管本次任务');
+        },
+        runChat: async ({ route: activeRoute, roomContext }) => {
+          const systemPrompt = [settings.systemPrompt || roomSystemPrompt(), roomContext].filter(Boolean).join('\n\n');
+          const canUseMcpEnhancedImage = !routeUsesHermes(activeRoute.type) && roomContext && image && (settings.visionMode === 'mcp' || settings.visionMode === 'auto');
+          const mcpEnhancedMessage = canUseMcpEnhancedImage
+            ? `${message || '\u8bf7\u770b\u8fd9\u5f20\u56fe\u7247\u3002'}\n\n\u4e0a\u4e0b\u6587\u5df2\u5305\u542b MCP \u5bf9\u56fe\u7247\u7684\u7406\u89e3\u7ed3\u679c\uff0c\u8bf7\u7ed3\u5408\u5b83\u56de\u7b54\u3002`
+            : message;
+          if (settings.useProxy) {
+            return postJson('/api/chat', {
+              message: mcpEnhancedMessage || (image ? '\u8bf7\u770b\u8fd9\u5f20\u56fe\u7247\u3002' : ''),
+              conversation,
+              apiKey: settings.apiKey,
+              apiUrl: settings.apiUrl,
+              model: settings.model,
+              systemPrompt,
+              image: settings.visionMode === 'mcp' ? null : image
+            });
+          }
+          if (settings.apiKey && settings.apiUrl) {
+            const response = await fetch(settings.apiUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${settings.apiKey}` },
+              body: JSON.stringify({
+                model: settings.model || 'gpt-4o-mini',
+                messages: [
+                  { role: 'system', content: systemPrompt },
+                  ...conversation.map((item) => ({ role: item.role, content: String(item.content || '') })),
+                  { role: 'user', content: mcpEnhancedMessage || (image ? '\u8bf7\u63cf\u8ff0\u8fd9\u5f20\u56fe\u7247\u3002' : '') }
+                ]
+              })
+            });
+            if (!response.ok) throw new Error(`LLM ${response.status}`);
+            return { reply: pickReply(await response.json()) };
+          }
+          return { reply: fallbackReply(message, image) };
         }
+      });
+      if (routeResult.status === 'error' && !routeResult.reply) {
+        throw new Error(routeResult.reason || '消息处理失败');
       }
-      if (!result && settings.useProxy) {
-        result = await postJson('/api/chat', {
-          message: mcpEnhancedMessage || (image ? '\u8bf7\u770b\u8fd9\u5f20\u56fe\u7247\u3002' : ''),
-          conversation,
-          apiKey: settings.apiKey,
-          apiUrl: settings.apiUrl,
-          model: settings.model,
-          systemPrompt,
-          image: settings.visionMode === 'mcp' ? null : image
-        });
-      } else if (settings.apiKey && settings.apiUrl) {
-        const response = await fetch(settings.apiUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${settings.apiKey}` },
-          body: JSON.stringify({
-            model: settings.model || 'gpt-4o-mini',
-            messages: [
-              { role: 'system', content: systemPrompt },
-              ...conversation.map((item) => ({ role: item.role, content: String(item.content || '') })),
-              { role: 'user', content: mcpEnhancedMessage || (image ? '\u8bf7\u63cf\u8ff0\u8fd9\u5f20\u56fe\u7247\u3002' : '') }
-            ]
-          })
-        });
-        if (!response.ok) throw new Error(`LLM ${response.status}`);
-        result = { reply: pickReply(await response.json()) };
-      } else {
-        result = { reply: fallbackReply(message, image) };
-      }
-      const raw = result.reply || fallbackReply(message, image);
+      const raw = routeResult.reply || fallbackReply(message, image);
       applyActCues(raw);
       const reply = cleanReply(raw);
       messages.value = messages.value.filter((item) => item.id !== typingId);
-      addMessage('assistant', reply);
+      const resultType = routeResult.type || route.type;
+      const resultStatus = routeResult.status || 'success';
+      const taskRecord = routeUsesHermes(resultType) || resultStatus === 'fallback'
+        ? saveTaskRecord({
+          sourceMessageId: userMessage.id,
+          title: message,
+          input: image ? `${message || '\u8bf7\u770b\u8fd9\u5f20\u56fe\u7247\u3002'}\n[image: ${image.name}]` : message,
+          result: reply,
+          type: resultType,
+          status: resultStatus,
+          usedTools: routeResult.usedTools || [],
+          metadata: {
+            ...(routeResult.metadata || {}),
+            originalMessage: message
+          }
+        })
+        : null;
+      const assistantMetadata = {
+        ...(routeResult.metadata || {}),
+        selectedMode,
+        routeReason: routeResult.reason || route.reason,
+        taskId: taskRecord?.id || ''
+      };
+      addMessage('assistant', reply, {
+        mode: resultType,
+        status: resultStatus,
+        metadata: assistantMetadata
+      });
       const userContent = image ? `${message || '\u8bf7\u770b\u8fd9\u5f20\u56fe\u7247\u3002'}\n[image: ${image.name}]` : message;
-      const nextHistory = [...conversation, { role: 'user', content: userContent }, { role: 'assistant', content: reply }].slice(-24);
+      const nextHistory = [
+        ...conversation,
+        {
+          role: 'user',
+          content: userContent,
+          createdAt: userMessage.createdAt,
+          mode: resultType,
+          status: 'success',
+          metadata: { selectedMode, routeReason: route.reason }
+        },
+        {
+          role: 'assistant',
+          content: reply,
+          createdAt: Date.now(),
+          mode: resultType,
+          status: resultStatus,
+          metadata: assistantMetadata
+        }
+      ].slice(-24);
       writeJson(CHAT_HISTORY_KEY, nextHistory);
       broadcastHistoryUpdate();
       remember(userContent, reply).catch(() => {});
@@ -899,7 +1079,9 @@ export function useRoomChat({ live2d }) {
   }
 
   loadHistory();
+  consumePendingDraft();
   window.addEventListener(CHAT_HISTORY_EVENT, syncHistoryFromStorage);
+  window.addEventListener(ROOM_CHAT_DRAFT_EVENT, onDraftEvent);
   window.addEventListener('storage', onStorage);
   if (isDesktopRuntime()) {
     listen(CHAT_HISTORY_EVENT, syncHistoryFromStorage)
@@ -915,6 +1097,7 @@ export function useRoomChat({ live2d }) {
   onBeforeUnmount(() => {
     disposed = true;
     window.removeEventListener(CHAT_HISTORY_EVENT, syncHistoryFromStorage);
+    window.removeEventListener(ROOM_CHAT_DRAFT_EVENT, onDraftEvent);
     window.removeEventListener('storage', onStorage);
     if (unlistenChatHistory) {
       unlistenChatHistory();
@@ -925,11 +1108,17 @@ export function useRoomChat({ live2d }) {
   return {
     messages,
     input,
+    messageMode,
+    messageModeOptions: MESSAGE_MODES,
     sending,
     ttsState,
     imageAttachment,
     messageListRef,
     addMessage,
+    setMessageMode,
+    applyChatDraft,
+    consumePendingDraft,
+    messageCapabilityLabel,
     attachImage,
     clearImage,
     send,

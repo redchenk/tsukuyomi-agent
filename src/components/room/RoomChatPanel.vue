@@ -7,7 +7,7 @@ defineProps({
   panelStyle: { type: Object, required: true }
 });
 
-const emit = defineEmits(['close', 'focus', 'drag-start']);
+const emit = defineEmits(['close', 'focus', 'drag-start', 'go']);
 const imageInputRef = ref(null);
 
 function ttsStatus(chat, messageId) {
@@ -19,6 +19,15 @@ function ttsLabel(chat, messageId) {
   if (status === 'loading') return '加载中';
   if (status === 'playing') return '播放中';
   return '播放语音';
+}
+
+function capabilityLabel(chat, message) {
+  return chat.messageCapabilityLabel?.(message) || '';
+}
+
+function taskPath(message) {
+  const taskId = message?.metadata?.taskId || '';
+  return taskId ? `/tasks?task=${encodeURIComponent(taskId)}` : '';
 }
 </script>
 
@@ -36,9 +45,20 @@ function ttsLabel(chat, messageId) {
       <div id="chatMessages" :ref="(node) => { chat.messageListRef.value = node; }" class="room-chat-messages">
         <div v-for="message in chat.messages.value" :key="message.id" class="chat-message" :class="message.role">
           <span class="chat-role">{{ message.role === 'assistant' ? '八千代' : message.role === 'user' ? '你' : '系统' }}</span>
+          <span v-if="capabilityLabel(chat, message)" class="chat-capability-chip" :class="[`is-${message.mode || 'chat'}`, `is-${message.status || 'success'}`]">
+            {{ capabilityLabel(chat, message) }}
+          </span>
           <img v-if="message.image?.dataUrl" class="chat-image-thumb" :src="message.image.dataUrl" :alt="message.image.name || 'image'">
           <div class="chat-content">{{ message.content }}</div>
           <div v-if="message.role === 'assistant' && !message.pending" class="chat-message-actions">
+            <button
+              v-if="taskPath(message)"
+              class="chat-tts-btn chat-task-btn"
+              type="button"
+              @click="emit('go', taskPath(message))"
+            >
+              查看任务
+            </button>
             <button
               class="chat-tts-btn"
               :class="{ loading: ttsStatus(chat, message.id) === 'loading', playing: ttsStatus(chat, message.id) === 'playing' }"
@@ -56,6 +76,19 @@ function ttsLabel(chat, messageId) {
         <img :src="chat.imageAttachment.value.dataUrl" :alt="chat.imageAttachment.value.name">
         <span>{{ chat.imageAttachment.value.name }}</span>
         <button class="panel-btn" type="button" @click="chat.clearImage">&#31227;&#38500;</button>
+      </div>
+      <div class="chat-mode-row" aria-label="消息模式">
+        <button
+          v-for="mode in chat.messageModeOptions"
+          :key="mode.value"
+          class="chat-mode-btn"
+          :class="{ active: chat.messageMode.value === mode.value }"
+          type="button"
+          :title="mode.hint"
+          @click="chat.setMessageMode(mode.value)"
+        >
+          {{ mode.label }}
+        </button>
       </div>
       <div class="chat-input-row">
         <input ref="imageInputRef" id="chatImageInput" type="file" accept="image/*" hidden @change="chat.attachImage($event.target.files?.[0]); $event.target.value = ''">

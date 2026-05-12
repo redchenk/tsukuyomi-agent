@@ -2,20 +2,19 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { emit, listen } from '@tauri-apps/api/event';
 import {
-  cleanupHermesRuntime,
-  hermesState as hermes,
+  HermesRuntimeManager,
   isDesktopRuntime,
-  loadHermesSettings,
-  refreshHermesStatus,
-  requestHermesAgent,
-  startHermesRuntime,
-  stopHermesRuntime,
-  waitForHermesRuntime
+  loadHermesSettings
 } from '../services/hermes';
 import { readJson, writeJson } from '../services/room/roomStorage';
 
 const CHAT_HISTORY_KEY = 'roomChatHistory';
 const CHAT_HISTORY_EVENT = 'tsukuyomi:room-chat-history-updated';
+
+const props = defineProps({
+  embedded: { type: Boolean, default: false }
+});
+const pageEmit = defineEmits(['go']);
 
 const input = ref('');
 const messages = ref([]);
@@ -24,6 +23,7 @@ const sending = ref(false);
 const preparing = ref(false);
 const messageListRef = ref(null);
 const eventListRef = ref(null);
+const hermes = HermesRuntimeManager.state;
 let unlistenChatHistory = null;
 
 const statusLabel = computed(() => {
@@ -128,7 +128,7 @@ async function broadcastHistoryUpdate() {
 }
 
 async function refreshStatus(silent = false) {
-  const snapshot = await refreshHermesStatus(loadHermesSettings());
+  const snapshot = await HermesRuntimeManager.getStatus(loadHermesSettings());
   if (!silent) addEvent(snapshot.message || 'Hermes 状态已刷新', snapshot.available ? 'success' : 'info');
   return snapshot;
 }
@@ -138,8 +138,7 @@ async function prepareAgent(silent = false) {
   const settings = { ...loadHermesSettings(), enabled: true, autoStart: true };
   try {
     if (!silent) addEvent('正在启动 Hermes Agent...');
-    const started = await startHermesRuntime(settings);
-    const ready = await waitForHermesRuntime(settings, { snapshot: started, attempts: 18, intervalMs: 750 });
+    const ready = await HermesRuntimeManager.ensureReady(settings);
     if (!silent) {
       addEvent(ready.message || (ready.available ? 'Hermes Agent 已就绪' : 'Hermes Agent 未就绪'), ready.available ? 'success' : 'warning');
     }
@@ -155,7 +154,7 @@ async function prepareAgent(silent = false) {
 async function stopAgent() {
   preparing.value = true;
   try {
-    const snapshot = await stopHermesRuntime(loadHermesSettings());
+    const snapshot = await HermesRuntimeManager.stop(loadHermesSettings());
     addEvent(snapshot.message || 'Hermes Agent 已停止', snapshot.available ? 'warning' : 'success');
   } catch (error) {
     addEvent(error.message || String(error), 'error');
@@ -167,7 +166,7 @@ async function stopAgent() {
 async function resetAgent() {
   preparing.value = true;
   try {
-    const snapshot = await cleanupHermesRuntime(loadHermesSettings());
+    const snapshot = await HermesRuntimeManager.cleanup(loadHermesSettings());
     addEvent(snapshot.message || 'Hermes Agent 已重置', 'success');
   } catch (error) {
     addEvent(error.message || String(error), 'error');
@@ -208,7 +207,7 @@ async function sendAgent(value = '') {
     }
 
     const settings = { ...loadHermesSettings(), enabled: true, autoStart: true, fallbackEnabled: false };
-    const result = await requestHermesAgent({
+    const result = await HermesRuntimeManager.request({
       message: text,
       conversation,
       kind: 'agent',
@@ -260,14 +259,16 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <main class="page agent-console-page">
-    <header class="agent-console-hero">
+  <component :is="props.embedded ? 'section' : 'main'" class="page agent-console-page" :class="{ 'agent-console-embedded': props.embedded }">
+    <header class="agent-console-hero" :class="{ 'agent-console-hero-embedded': props.embedded }">
       <div>
         <p class="agent-console-kicker">Hermes Agent</p>
-        <h1 class="section-title">Agent 控制台</h1>
-        <p class="section-subtitle">复杂任务直接进入 Hermes，普通聊天仍保留前端直连。</p>
+        <h1 class="section-title">高级调试</h1>
+        <p class="section-subtitle">这里保留 Hermes Runtime 的启动、停止、日志和配置快照；日常任务请从房间或任务中心进入。</p>
       </div>
       <div class="agent-console-actions">
+        <button class="ghost-btn" type="button" @click="pageEmit('go', '/tasks')">任务中心</button>
+        <button class="ghost-btn" type="button" @click="pageEmit('go', '/settings')">设置</button>
         <button class="primary-btn" type="button" :disabled="preparing || sending" @click="prepareAgent(false)">启动</button>
         <button class="ghost-btn" type="button" :disabled="preparing" @click="refreshStatus(false)">刷新</button>
         <button class="ghost-btn" type="button" :disabled="preparing || sending" @click="stopAgent">停止</button>
@@ -349,5 +350,5 @@ onBeforeUnmount(() => {
         </article>
       </aside>
     </section>
-  </main>
+  </component>
 </template>

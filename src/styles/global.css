@@ -55,7 +55,7 @@ body.vue-pet-route .agent-shell {
 .agent-nav.site-rail {
   position: fixed;
   top: 1rem;
-  left: clamp(1rem, 3vw, 2rem);
+  left: clamp(0.35rem, 1.2vw, 0.85rem);
   bottom: 1rem;
   z-index: 80;
   width: 4rem;

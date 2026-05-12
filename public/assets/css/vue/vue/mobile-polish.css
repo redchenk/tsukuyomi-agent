@@ -1,0 +1,348 @@
+@keyframes tsukuyomiSoftIn {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.room-settings-card,
+.task-card,
+.agent-console-message,
+.memory-item,
+.onboarding-panel {
+    animation: tsukuyomiSoftIn 0.22s ease both;
+}
+
+.primary-btn,
+.ghost-btn,
+.danger-btn,
+.panel-btn,
+.chat-mode-btn,
+.chat-tts-btn,
+.agent-nav .rail-link {
+    transition:
+        transform 0.16s ease,
+        border-color 0.16s ease,
+        background-color 0.16s ease,
+        box-shadow 0.16s ease;
+}
+
+.primary-btn:active,
+.ghost-btn:active,
+.danger-btn:active,
+.panel-btn:active,
+.chat-mode-btn:active,
+.chat-tts-btn:active,
+.agent-nav .rail-link:active {
+    transform: translateY(1px) scale(0.99);
+}
+
+@media (max-width: 860px) {
+    .page,
+    .room-settings-page,
+    .agent-console-page {
+        padding-bottom: calc(6.2rem + env(safe-area-inset-bottom, 0px));
+    }
+
+    .agent-nav.site-rail,
+    .room-shell .site-rail {
+        top: auto;
+        right: 0.7rem;
+        bottom: calc(0.65rem + env(safe-area-inset-bottom, 0px));
+        left: 0.7rem;
+        width: auto;
+        max-height: none;
+        min-height: 4.1rem;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        grid-template-rows: 1fr;
+        align-items: center;
+        gap: 0.48rem;
+        padding: 0.48rem;
+        overflow: hidden;
+        border-radius: 18px;
+    }
+
+    .agent-nav .rail-mark {
+        width: 2.55rem;
+        height: 2.55rem;
+        flex: 0 0 auto;
+    }
+
+    .agent-nav .rail-nav {
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(3.8rem, 1fr);
+        gap: 0.34rem;
+        align-content: center;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .agent-nav .rail-nav::-webkit-scrollbar {
+        display: none;
+    }
+
+    .agent-nav .rail-nav .rail-link:last-child {
+        display: none;
+    }
+
+    .agent-nav .rail-footer {
+        display: block;
+    }
+
+    .agent-nav .rail-link {
+        width: 100%;
+        min-width: 0;
+        height: 3rem;
+        min-height: 3rem;
+        display: grid;
+        grid-template-rows: 1fr auto;
+        gap: 0.14rem;
+        padding: 0.28rem 0.24rem;
+        border-radius: 14px;
+    }
+
+    .agent-nav .rail-link > span:first-child {
+        display: grid;
+        place-items: center;
+        min-height: 1.18rem;
+        font-size: 0.9rem;
+    }
+
+    .agent-nav .rail-label {
+        position: static;
+        width: auto;
+        height: auto;
+        overflow: visible;
+        clip: auto;
+        color: inherit;
+        font-size: 0.66rem;
+        line-height: 1;
+        white-space: nowrap;
+    }
+
+    .agent-nav .rail-theme .rail-label {
+        display: none;
+    }
+
+    .agent-nav .rail-theme {
+        width: 2.55rem;
+        min-width: 2.55rem;
+        height: 3rem;
+        min-height: 3rem;
+    }
+
+    .task-summary-grid,
+    .room-advanced-settings-grid,
+    .advanced-settings-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .room-settings-hero,
+    .agent-console-hero,
+    .room-advanced-settings-head {
+        border-radius: 14px;
+    }
+
+    .room-settings-actions,
+    .agent-console-actions,
+    .room-settings-card .button-row,
+    .task-card .button-row,
+    .task-detail .button-row,
+    .memory-item .button-row {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        width: 100%;
+    }
+
+    .room-settings-actions .primary-btn,
+    .room-settings-actions .ghost-btn,
+    .room-settings-actions .danger-btn,
+    .agent-console-actions .primary-btn,
+    .agent-console-actions .ghost-btn,
+    .agent-console-actions .danger-btn,
+    .room-settings-card .button-row > button,
+    .task-card .button-row > button,
+    .task-detail .button-row > button,
+    .memory-item .button-row > button {
+        width: 100%;
+        min-width: 0;
+        justify-content: center;
+        text-align: center;
+    }
+
+    .agent-console-thread {
+        min-height: auto;
+    }
+
+    .task-detail-card {
+        position: static;
+    }
+
+    .task-list,
+    .memory-list,
+    .compact-list {
+        max-height: none;
+        overflow: visible;
+        padding-right: 0;
+    }
+
+    .task-result,
+    .task-detail-result {
+        max-height: 16rem;
+    }
+
+    .room-chat-panel {
+        bottom: calc(5rem + env(safe-area-inset-bottom, 0px)) !important;
+        max-height: 46dvh;
+    }
+
+    .room-chat-panel .chat-body {
+        max-height: 40dvh;
+    }
+
+    .room-chat-panel .room-chat-messages {
+        max-height: 20dvh;
+    }
+
+    .chat-mode-row {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        padding-bottom: 0.12rem;
+        scrollbar-width: none;
+    }
+
+    .chat-mode-row::-webkit-scrollbar {
+        display: none;
+    }
+
+    .chat-mode-btn {
+        flex: 0 0 auto;
+    }
+
+    .room-chat-panel .chat-input-row input[type="text"]::placeholder {
+        font-size: 0.86rem;
+    }
+
+    .room-live2d-container {
+        bottom: 5.2rem;
+    }
+}
+
+@media (max-width: 560px) {
+    .page,
+    .room-settings-page,
+    .agent-console-page {
+        padding-inline: 0.72rem;
+    }
+
+    .room-settings-actions,
+    .agent-console-actions,
+    .room-settings-card .button-row,
+    .task-card .button-row,
+    .task-detail .button-row,
+    .memory-item .button-row,
+    .memory-score-row {
+        grid-template-columns: 1fr;
+    }
+
+    .agent-console-side {
+        grid-template-columns: 1fr;
+    }
+
+    .task-summary-card {
+        min-height: auto;
+    }
+
+    .task-summary-card strong {
+        font-size: 1.12rem;
+    }
+
+    .task-card,
+    .memory-item,
+    .room-settings-card {
+        padding: 0.82rem;
+    }
+
+    .task-card-head,
+    .memory-item-head,
+    .task-tool-card > div {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .memory-center-page .memory-toolbar {
+        grid-template-columns: 1fr;
+    }
+
+    .room-chat-panel {
+        width: calc(100vw - 1rem) !important;
+        max-height: 52dvh;
+    }
+
+    .room-chat-panel .chat-body {
+        max-height: 46dvh;
+    }
+
+    .room-chat-panel .chat-input-row {
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        gap: 0.28rem;
+    }
+
+    .room-chat-panel .chat-attach-btn span:last-child {
+        display: none;
+    }
+
+    .room-chat-panel .chat-input-row .panel-btn {
+        min-width: 2.35rem;
+        padding-inline: 0.52rem;
+    }
+
+    .agent-nav .rail-nav {
+        grid-auto-columns: minmax(3.35rem, 1fr);
+    }
+
+    .agent-nav .rail-link {
+        height: 2.9rem;
+        min-height: 2.9rem;
+    }
+
+    .agent-nav .rail-label {
+        font-size: 0.62rem;
+    }
+}
+
+@media (max-width: 390px) {
+    .agent-nav.site-rail,
+    .room-shell .site-rail {
+        right: 0.45rem;
+        left: 0.45rem;
+    }
+
+    .agent-nav .rail-mark,
+    .agent-nav .rail-theme {
+        display: none;
+    }
+
+    .agent-nav .rail-nav {
+        grid-auto-columns: minmax(3.25rem, 1fr);
+    }
+
+    .room-shell .room-weather-card {
+        width: min(210px, calc(100vw - 1rem));
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .room-settings-card,
+    .task-card,
+    .agent-console-message,
+    .memory-item,
+    .onboarding-panel {
+        animation: none !important;
+    }
+}

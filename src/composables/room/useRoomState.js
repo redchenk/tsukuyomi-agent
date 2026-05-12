@@ -1,4 +1,4 @@
-import { computed, onActivated, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref } from 'vue';
 import { useLive2D } from './useLive2D';
 import { useRoomChat } from './useRoomChat';
 import { useRoomNote } from './useRoomNote';
@@ -22,21 +22,42 @@ export function useRoomState() {
   const petModeLeaveEventName = 'tsukuyomi:leave-pet-mode';
   const suspendedForPetMode = ref(false);
   let initRequestId = 0;
+  let needsActivationCheck = false;
 
-  async function init() {
+  function waitForRoomRenderFrame() {
+    if (typeof window === 'undefined') return Promise.resolve();
+    return new Promise((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        window.setTimeout(resolve, 80);
+      }));
+    });
+  }
+
+  async function init(options = {}) {
     if (suspendedForPetMode.value) return;
     const requestId = ++initRequestId;
-    if (live2d.loading.value || live2d.ready.value) {
+    const force = Boolean(options.force);
+    const mounted = live2d.isMounted();
+    if (!force && live2d.ready.value && mounted) {
       loading.active = false;
       loading.detail = 'Room assets are already ready.';
       return;
     }
+    if (!force && live2d.loading.value) {
+      loading.active = true;
+      loading.detail = 'Room assets are still loading...';
+      return;
+    }
     loading.active = true;
     loading.title = 'SYNCHRONIZING...';
-    loading.detail = 'Loading room assets...';
+    loading.detail = force || (live2d.ready.value && !mounted) ? 'Restoring room assets...' : 'Loading room assets...';
     world.initRoomWorld();
     try {
-      await live2d.init();
+      const shouldForceLive2D = force || (live2d.ready.value && !mounted);
+      if (shouldForceLive2D) live2d.destroy();
+      await waitForRoomRenderFrame();
+      const ready = await live2d.init({ force: shouldForceLive2D });
+      if (!ready) throw new Error(live2d.error.value || 'Live2D init failed');
       if (requestId !== initRequestId || suspendedForPetMode.value) {
         live2d.destroy();
         return;
@@ -66,12 +87,23 @@ export function useRoomState() {
   async function resumeAfterPetMode() {
     if (!suspendedForPetMode.value) return;
     suspendedForPetMode.value = false;
-    await init();
+    loading.active = true;
+    loading.title = 'SYNCHRONIZING...';
+    loading.detail = 'Restoring room assets...';
+    live2d.destroy();
+    await waitForRoomRenderFrame();
+    await init({ force: true });
     chat.reloadHistory?.();
   }
 
   function onPetModeLeave() {
     resumeAfterPetMode().catch(() => {});
+  }
+
+  function openChatForPendingDraft() {
+    if (chat.consumePendingDraft?.()) {
+      panels.openPanel('chatPanel');
+    }
   }
 
   function destroy() {
@@ -84,16 +116,23 @@ export function useRoomState() {
   onMounted(() => {
     window.addEventListener(petModeEventName, onPetModeEnter);
     window.addEventListener(petModeLeaveEventName, onPetModeLeave);
+    openChatForPendingDraft();
   });
   onActivated(async () => {
     if (suspendedForPetMode.value) return;
-    if (live2d.ready.value) {
+    await waitForRoomRenderFrame();
+    if (live2d.ready.value && live2d.isMounted()) {
       loading.active = false;
       live2d.applyModelSettings();
-    } else if (!live2d.loading.value) {
-      await init();
+    } else if (needsActivationCheck || !live2d.loading.value) {
+      await init({ force: needsActivationCheck || live2d.ready.value });
     }
+    needsActivationCheck = false;
     chat.reloadHistory?.();
+    openChatForPendingDraft();
+  });
+  onDeactivated(() => {
+    needsActivationCheck = true;
   });
   onBeforeUnmount(destroy);
   onBeforeUnmount(() => {

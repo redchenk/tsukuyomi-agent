@@ -665,6 +665,36 @@ body.vue-room-route {
     font-size: 0.72rem;
 }
 
+.chat-capability-chip {
+    display: inline-flex;
+    align-items: center;
+    width: fit-content;
+    min-height: 1.28rem;
+    margin: 0 0 0.34rem;
+    padding: 0.12rem 0.44rem;
+    border: 1px solid rgba(174, 242, 255, 0.18);
+    border-radius: 999px;
+    color: rgba(239, 247, 255, 0.86);
+    background: rgba(126, 219, 232, 0.12);
+    font-size: 0.66rem;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.chat-capability-chip.is-agent,
+.chat-capability-chip.is-search,
+.chat-capability-chip.is-vision {
+    border-color: rgba(255, 214, 139, 0.28);
+    color: #fff3ce;
+    background: rgba(255, 214, 139, 0.12);
+}
+
+.chat-capability-chip.is-fallback {
+    border-color: rgba(255, 174, 201, 0.28);
+    color: #ffe3ed;
+    background: rgba(255, 122, 200, 0.12);
+}
+
 .chat-content {
     white-space: pre-wrap;
 }
@@ -719,6 +749,8 @@ body.vue-room-route {
 
 .chat-message-actions {
     display: flex;
+    flex-wrap: wrap;
+    gap: 0.38rem;
     justify-content: flex-start;
     margin-top: 0.44rem;
 }
@@ -747,6 +779,12 @@ body.vue-room-route {
     box-shadow: 0 0 0 1px rgba(174, 242, 255, 0.12), 0 0 18px rgba(126, 219, 232, 0.18);
 }
 
+.chat-task-btn {
+    border-color: rgba(255, 214, 139, 0.28);
+    color: #fff3ce;
+    background: rgba(255, 214, 139, 0.12);
+}
+
 .chat-tts-spinner {
     width: 0.72rem;
     height: 0.72rem;
@@ -770,6 +808,37 @@ body.vue-room-route {
 .chat-tts-btn:disabled {
     cursor: wait;
     opacity: 0.62;
+}
+
+.chat-mode-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.38rem;
+    margin-bottom: 0.55rem;
+}
+
+.chat-mode-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 1.9rem;
+    padding: 0.28rem 0.58rem;
+    border: 1px solid rgba(231, 249, 255, 0.14);
+    border-radius: 999px;
+    color: rgba(255, 247, 251, 0.78);
+    background: rgba(255, 255, 255, 0.07);
+    font: inherit;
+    font-size: 0.72rem;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.chat-mode-btn:hover,
+.chat-mode-btn.active {
+    border-color: rgba(174, 242, 255, 0.4);
+    color: #ffffff;
+    background: rgba(126, 219, 232, 0.18);
 }
 
 .chat-input-row {

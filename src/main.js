@@ -12,7 +12,8 @@ const publicStyles = [
   'assets/css/vue/vue/pages/room-settings.css',
   'assets/css/vue/vue/pages/agent-console.css',
   'assets/css/vue/vue/responsive.css',
-  'assets/css/vue/vue/modern-theme.css'
+  'assets/css/vue/vue/modern-theme.css',
+  'assets/css/vue/vue/mobile-polish.css'
 ];
 
 function appAsset(path) {

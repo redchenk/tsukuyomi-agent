@@ -82,6 +82,7 @@ onBeforeRouteLeave((to) => {
       @close="room.panels.closePanel('chatPanel')"
       @focus="room.panels.bringPanelForward('chatPanel')"
       @drag-start="room.panels.startPanelDrag('chatPanel', $event)"
+      @go="emit('go', $event)"
     />
     <RoomProfilePanel
       v-if="room.panels.activePanels.profilePanel"

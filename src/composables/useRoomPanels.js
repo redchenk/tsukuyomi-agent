@@ -57,6 +57,11 @@ export function useRoomPanels() {
     if (activePanels[panelId]) bringPanelForward(panelId);
   }
 
+  function openPanel(panelId) {
+    activePanels[panelId] = true;
+    bringPanelForward(panelId);
+  }
+
   function closePanel(panelId) {
     activePanels[panelId] = false;
   }
@@ -113,6 +118,7 @@ export function useRoomPanels() {
     panelStyle,
     bringPanelForward,
     togglePanel,
+    openPanel,
     closePanel,
     startPanelDrag,
     onPointerMove,

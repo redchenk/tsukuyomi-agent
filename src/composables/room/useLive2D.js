@@ -1,17 +1,17 @@
 import { onBeforeUnmount, ref } from 'vue';
-import { applyLive2DModelSettings, destroyLive2DRoom, initLive2DRoom, preloadLive2DResources, speakLive2D } from '../../services/room/live2dBridge';
+import { applyLive2DModelSettings, destroyLive2DRoom, initLive2DRoom, isLive2DRoomMounted, preloadLive2DResources, speakLive2D } from '../../services/room/live2dBridge';
 
 export function useLive2D() {
   const loading = ref(false);
   const ready = ref(false);
   const error = ref('');
 
-  async function init() {
+  async function init(options = {}) {
     loading.value = true;
     error.value = '';
     preloadLive2DResources();
     try {
-      await initLive2DRoom();
+      await initLive2DRoom(options);
       ready.value = true;
       loading.value = false;
       return true;
@@ -37,7 +37,11 @@ export function useLive2D() {
     destroyLive2DRoom();
   }
 
+  function isMounted() {
+    return isLive2DRoomMounted();
+  }
+
   onBeforeUnmount(destroy);
 
-  return { loading, ready, error, init, destroy, speak, applyModelSettings };
+  return { loading, ready, error, init, destroy, speak, applyModelSettings, isMounted };
 }

@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { RouterView, useRoute, useRouter } from 'vue-router';
-import { ensureHermesRuntime, loadHermesSettings, stopHermesRuntime } from './services/hermes';
+import { HermesRuntimeManager, loadHermesSettings } from './services/hermes';
 import { isDesktopRuntime, isPetWindow, openDesktopPetWindow } from './services/desktopPetWindow';
 
 const route = useRoute();
@@ -11,16 +11,19 @@ const router = useRouter();
 const theme = ref(localStorage.getItem('tsukuyomi_theme') || 'dark');
 const appMode = computed(() => {
   if (route.name === 'pet') return 'pet';
-  if (route.name === 'settings') return 'settings';
-  if (route.name === 'agent') return 'agent';
+  if (route.name === 'onboarding') return 'onboarding';
+  if (route.name === 'settings' || route.name === 'advanced-settings') return 'settings';
+  if (route.name === 'tasks') return 'tasks';
+  if (route.name === 'memory') return 'memory';
   return 'room';
 });
 
 const navItems = computed(() => [
-  { path: '/', label: 'Room', icon: '\u25d0', active: route.name === 'room' },
-  { path: '/agent', label: 'Agent', icon: 'A', active: route.name === 'agent' },
-  { path: '/settings', label: 'Settings', icon: '\u2699', active: route.name === 'settings' },
-  { path: '/pet', label: 'Pet', icon: '\u2726', active: route.name === 'pet' }
+  { path: '/', label: '房间', icon: '月', active: route.name === 'room' },
+  { path: '/tasks', label: '任务', icon: '任', active: route.name === 'tasks' },
+  { path: '/memory', label: '记忆', icon: '忆', active: route.name === 'memory' },
+  { path: '/settings', label: '设置', icon: '\u2699', active: route.name === 'settings' || route.name === 'advanced-settings' },
+  { path: '/pet', label: '桌宠', icon: '\u2726', active: route.name === 'pet' }
 ]);
 let unlistenPetModeClosed = null;
 
@@ -28,7 +31,7 @@ function startHermesIfNeeded() {
   if (!isDesktopRuntime() || isPetWindow()) return;
   const settings = loadHermesSettings();
   if (settings.enabled && settings.autoStart) {
-    ensureHermesRuntime(settings).catch((error) => {
+    HermesRuntimeManager.ensureReady(settings).catch((error) => {
       console.warn('Hermes runtime auto-start failed:', error);
     });
   }
@@ -38,7 +41,7 @@ function stopHermesIfNeeded() {
   if (!isDesktopRuntime() || isPetWindow()) return;
   const settings = loadHermesSettings();
   if (settings.autoStop) {
-    stopHermesRuntime(settings).catch((error) => {
+    HermesRuntimeManager.stop(settings).catch((error) => {
       console.warn('Hermes runtime auto-stop failed:', error);
     });
   }
@@ -91,7 +94,7 @@ watch(theme, (nextTheme) => {
 }, { immediate: true });
 
 watch(appMode, (nextMode) => {
-  document.body.classList.remove('vue-room-route', 'vue-pet-route', 'vue-settings-route', 'vue-agent-route');
+  document.body.classList.remove('vue-room-route', 'vue-pet-route', 'vue-settings-route', 'vue-agent-route', 'vue-tasks-route', 'vue-memory-route', 'vue-onboarding-route');
   document.body.classList.add(`vue-${nextMode}-route`);
   document.documentElement.dataset.routeMode = nextMode;
   if (nextMode === 'pet') {
@@ -102,9 +105,10 @@ watch(appMode, (nextMode) => {
 onMounted(async () => {
   if (!isDesktopRuntime() || isPetWindow()) return;
   startHermesIfNeeded();
-  unlistenPetModeClosed = await listen('tsukuyomi:leave-pet-mode', () => {
+  unlistenPetModeClosed = await listen('tsukuyomi:leave-pet-mode', async () => {
+    await restoreMainWindow();
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     dispatchPetModeEvent('tsukuyomi:leave-pet-mode');
-    restoreMainWindow();
   }).catch(() => null);
 });
 
@@ -119,7 +123,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="agent-shell" :class="[`agent-shell-${appMode}`, { 'room-shell': appMode === 'room' }]">
-    <aside v-if="appMode !== 'pet'" class="agent-nav site-rail" aria-label="Tsukuyomi app navigation">
+    <aside v-if="appMode !== 'pet' && appMode !== 'onboarding'" class="agent-nav site-rail" aria-label="Tsukuyomi app navigation">
       <a class="rail-mark" href="/" aria-label="Tsukuyomi Space" @click.prevent="go('/')">月</a>
       <nav class="rail-nav">
       <a
