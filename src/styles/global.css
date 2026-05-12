@@ -1,0 +1,154 @@
+:root {
+  color-scheme: dark light;
+}
+
+html,
+body,
+#app {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+}
+
+body.vue-room-route {
+  overflow: hidden;
+}
+
+body.vue-pet-route {
+  overflow: hidden;
+  background: transparent !important;
+}
+
+html[data-route-mode="pet"] {
+  background: transparent !important;
+}
+
+html[data-route-mode="pet"] body,
+html[data-theme] body.vue-pet-route,
+html[data-theme="dark"] body.vue-pet-route,
+html[data-theme="light"] body.vue-pet-route {
+  background: transparent !important;
+}
+
+html[data-route-mode="pet"] body::before,
+html[data-route-mode="pet"] body::after,
+body.vue-pet-route::before,
+body.vue-pet-route::after {
+  display: none !important;
+  content: none !important;
+}
+
+html[data-route-mode="pet"] #app,
+html[data-route-mode="pet"] .agent-shell,
+html[data-route-mode="pet"] .agent-shell-pet,
+body.vue-pet-route #app,
+body.vue-pet-route .agent-shell {
+  background: transparent !important;
+}
+
+.agent-shell {
+  min-height: 100vh;
+}
+
+.agent-nav.site-rail {
+  position: fixed;
+  top: 1rem;
+  left: clamp(1rem, 3vw, 2rem);
+  bottom: 1rem;
+  z-index: 80;
+  width: 4rem;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  justify-items: center;
+  gap: var(--ts-space-4, 1rem);
+  padding: 0.85rem 0.55rem;
+  border: 1px solid var(--ts-border, rgba(177, 205, 238, 0.18));
+  border-radius: var(--ts-radius-lg, 18px);
+  background: var(--ts-glass, rgba(17, 24, 39, 0.72));
+  box-shadow: var(--ts-shadow-md, 0 18px 48px rgba(0, 0, 0, 0.22));
+  backdrop-filter: var(--ts-blur-lg, blur(18px) saturate(1.12));
+}
+
+.agent-nav .rail-mark,
+.agent-nav .rail-link {
+  box-sizing: border-box;
+  text-decoration: none;
+}
+
+.agent-nav .rail-mark {
+  width: 2.5rem;
+  height: 2.5rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  background: linear-gradient(135deg, rgba(123, 140, 246, 0.95), rgba(255, 122, 200, 0.78));
+  box-shadow: 0 12px 32px rgba(123, 140, 246, 0.32);
+  font-weight: 800;
+}
+
+.agent-nav .rail-nav,
+.agent-nav .rail-footer {
+  display: grid;
+  gap: var(--ts-space-2, 0.5rem);
+}
+
+.agent-nav .rail-nav {
+  align-content: start;
+}
+
+.agent-nav .rail-link {
+  width: 2.35rem;
+  min-width: 2.35rem;
+  height: 2.35rem;
+  min-height: 2.35rem;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: var(--ts-radius-md, 12px);
+  color: var(--ts-text, rgba(239, 247, 255, 0.78));
+  background: transparent;
+  font: inherit;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+    transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.agent-nav .rail-link:hover,
+.agent-nav .rail-link.active {
+  color: var(--ts-text-strong, #fff);
+  border-color: var(--ts-border, rgba(177, 205, 238, 0.18));
+  background: var(--ts-card-hover, rgba(255, 255, 255, 0.1));
+  transform: translateY(-1px);
+}
+
+.agent-nav .rail-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+.room-settings-page {
+  padding-top: 84px;
+}
+
+@media (max-width: 860px) {
+  .agent-nav.site-rail {
+    top: 0.55rem;
+    left: 0.55rem;
+    bottom: auto;
+    width: 3.35rem;
+    max-height: calc(100vh - 1.1rem);
+    padding: 0.55rem 0.42rem;
+    overflow: auto;
+    border-radius: 16px;
+  }
+}

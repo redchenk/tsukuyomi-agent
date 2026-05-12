@@ -1,0 +1,207 @@
+name: Build Artifacts
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  web:
+    name: Web PWA
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tsukuyomi-space-web-dist
+          path: dist/
+
+  android:
+    name: Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+      - run: npm ci
+      - run: npm run android:sync
+      - run: ./gradlew assembleDebug assembleRelease
+        working-directory: android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tsukuyomi-space-android-apks
+          path: |
+            android/app/build/outputs/apk/debug/*.apk
+            android/app/build/outputs/apk/release/*.apk
+
+  desktop:
+    name: Desktop ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            bundles: app,dmg
+          - os: windows-latest
+            bundles: nsis
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - name: Build desktop bundle
+        shell: bash
+        run: |
+          npm run desktop:build -- --bundles "${{ matrix.bundles }}" &
+          build_pid=$!
+          while kill -0 "$build_pid" 2>/dev/null; do
+            echo "desktop build still running..."
+            sleep 60
+          done
+          wait "$build_pid"
+      - name: Clean and ad-hoc sign macOS bundle
+        if: matrix.os == 'macos-latest'
+        run: |
+          APP="src-tauri/target/release/bundle/macos/Tsukuyomi Space.app"
+          DMG_DIR="src-tauri/target/release/bundle/dmg"
+          DMG="${DMG_DIR}/Tsukuyomi Space_0.1.0_aarch64.dmg"
+          SIGNED_APP="${RUNNER_TEMP}/Tsukuyomi Space.app"
+          ditto --norsrc "$APP" "$SIGNED_APP"
+          codesign --force --deep --sign - "$SIGNED_APP"
+          xattr -cr "$SIGNED_APP"
+          codesign --verify --deep --strict --verbose=2 "$SIGNED_APP"
+          rm -rf "$APP"
+          ditto --norsrc "$SIGNED_APP" "$APP"
+          rm -f "${DMG_DIR}"/*.dmg
+          mkdir -p "$DMG_DIR"
+          hdiutil create -size 512m -volname "Tsukuyomi Space" -srcfolder "$SIGNED_APP" -ov -format UDZO "$DMG"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tsukuyomi-space-desktop-${{ matrix.os }}
+          path: |
+            src-tauri/target/release/bundle/**/*
+
+  ios-project:
+    name: iOS IPA and Xcode Project
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Ensure CocoaPods
+        run: |
+          if ! command -v pod >/dev/null 2>&1; then
+            sudo gem install cocoapods
+          fi
+          pod --version
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap add ios
+      - run: npm run ios:sync
+      - name: Build unsigned iOS IPA
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -workspace ios/App/App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath ios/App/build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+          APP_PATH="$(find ios/App/build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" -type d -print -quit)"
+          if [ -z "$APP_PATH" ]; then
+            echo "No iOS .app was produced."
+            find ios/App/build/Build/Products -maxdepth 3 -type d || true
+            exit 1
+          fi
+
+          mkdir -p ios-ipa/Payload
+          ditto "$APP_PATH" "ios-ipa/Payload/$(basename "$APP_PATH")"
+          (cd ios-ipa && zip -qry "$GITHUB_WORKSPACE/tsukuyomi-space-app-ios-unsigned.ipa" Payload)
+          ls -lh "$GITHUB_WORKSPACE/tsukuyomi-space-app-ios-unsigned.ipa"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tsukuyomi-space-ios-ipa
+          path: tsukuyomi-space-app-ios-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tsukuyomi-space-ios-project
+          path: ios/
+
+  release:
+    name: Release 0.1.0
+    runs-on: ubuntu-latest
+    needs:
+      - web
+      - android
+      - desktop
+      - ios-project
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+      - name: Prepare release files
+        run: |
+          set -euo pipefail
+          mkdir -p release-files
+          cp release-artifacts/tsukuyomi-space-android-apks/debug/app-debug.apk release-files/tsukuyomi-space-app-0.1.0-android-debug.apk
+          cp release-artifacts/tsukuyomi-space-android-apks/release/app-release-unsigned.apk release-files/tsukuyomi-space-app-0.1.0-android-release-unsigned.apk
+          cp release-artifacts/tsukuyomi-space-desktop-windows-latest/nsis/*setup.exe release-files/tsukuyomi-space-app-0.1.0-windows-setup.exe
+          cp release-artifacts/tsukuyomi-space-desktop-macos-latest/dmg/*.dmg release-files/tsukuyomi-space-app-0.1.0-macos-aarch64.dmg
+          cp release-artifacts/tsukuyomi-space-ios-ipa/tsukuyomi-space-app-ios-unsigned.ipa release-files/tsukuyomi-space-app-0.1.0-ios-unsigned.ipa
+          (cd release-artifacts/tsukuyomi-space-ios-project && zip -qry "$GITHUB_WORKSPACE/release-files/tsukuyomi-space-app-0.1.0-ios-project.zip" .)
+          (cd release-artifacts/tsukuyomi-space-web-dist && zip -qry "$GITHUB_WORKSPACE/release-files/tsukuyomi-space-app-0.1.0-web-dist.zip" .)
+          ls -lh release-files
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1.0
+          name: 0.1.0
+          target_commitish: main
+          body: |
+            Tsukuyomi Space App 0.1.0
+
+            Fixes:
+            - Syncs the latest TTS behavior from tsukuyomi-space.
+            - Local GPT-SoVITS playback now cleans stage/action text, translates replies to natural Japanese with the configured LLM, then plays through localhost:9880.
+            - MiMo TTS requests now use language-aware read instructions matching tsukuyomi-space.
+            - Mobile room layout now follows tsukuyomi-space: left rail navigation, right-side icon dock, bottom floating chat panel and adjusted weather card/panel placement.
+            - Keeps the music module removed from the app while preserving room, pet, LLM and TTS features.
+            - Includes full release artifacts for Android, iOS, macOS, Windows and Web.
+
+            Notes:
+            - Android release APK is unsigned and needs signing for distribution.
+            - iOS IPA is unsigned and still requires Apple signing/provisioning or a sideloading resign workflow for normal device installs.
+          files: release-files/*
+          overwrite_files: true
+          fail_on_unmatched_files: true

@@ -1,0 +1,331 @@
+.agent-console-page {
+    width: min(100%, 1180px);
+    margin: 0 auto;
+}
+
+.agent-console-hero {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1rem;
+    padding: clamp(1.2rem, 3vw, 2rem);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--panel);
+    box-shadow: var(--glass-shadow);
+    backdrop-filter: blur(16px) saturate(1.08);
+}
+
+.agent-console-kicker {
+    margin: 0 0 0.45rem;
+    color: var(--gold);
+    font-size: 0.76rem;
+    font-weight: 800;
+    letter-spacing: 0.18rem;
+    text-transform: uppercase;
+}
+
+.agent-console-actions,
+.agent-console-card-header,
+.agent-console-chip-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+}
+
+.agent-console-actions {
+    justify-content: flex-end;
+}
+
+.agent-console-actions .primary-btn,
+.agent-console-actions .ghost-btn,
+.agent-console-actions .danger-btn,
+.agent-console-composer .primary-btn {
+    min-width: 76px;
+    min-height: 42px;
+    padding: 0.62rem 0.9rem;
+}
+
+.agent-console-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+    gap: 1rem;
+    align-items: start;
+}
+
+.agent-console-thread {
+    min-height: min(680px, calc(100vh - 190px));
+}
+
+.agent-console-card-header {
+    justify-content: space-between;
+}
+
+.agent-console-messages {
+    display: grid;
+    align-content: start;
+    gap: 0.72rem;
+    min-height: 360px;
+    max-height: min(58vh, 600px);
+    overflow: auto;
+    padding: 0.75rem;
+    border: 1px solid rgba(139, 168, 205, 0.18);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.45);
+}
+
+.agent-console-empty {
+    display: grid;
+    place-items: center;
+    min-height: 220px;
+    color: var(--muted);
+    font-weight: 700;
+    text-align: center;
+}
+
+.agent-console-message {
+    width: min(86%, 720px);
+    padding: 0.78rem 0.88rem;
+    border: 1px solid rgba(139, 168, 205, 0.18);
+    border-radius: 14px;
+    color: var(--text);
+    background: rgba(255, 255, 255, 0.68);
+    box-shadow: 0 10px 24px rgba(86, 112, 160, 0.08);
+}
+
+.agent-console-message.is-user {
+    justify-self: end;
+    border-color: rgba(85, 173, 210, 0.26);
+    background: rgba(231, 247, 253, 0.9);
+}
+
+.agent-console-message.is-assistant {
+    justify-self: start;
+}
+
+.agent-console-message.is-system {
+    justify-self: center;
+    color: #9f3159;
+    border-color: rgba(223, 106, 157, 0.24);
+    background: rgba(255, 235, 244, 0.9);
+}
+
+.agent-console-message.is-pending {
+    opacity: 0.76;
+}
+
+.agent-console-message-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.8rem;
+    margin-bottom: 0.42rem;
+    color: var(--muted);
+    font-size: 0.76rem;
+    font-weight: 800;
+}
+
+.agent-console-message p {
+    margin: 0;
+    line-height: 1.72;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.agent-console-composer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.65rem;
+    align-items: end;
+}
+
+.agent-console-composer textarea {
+    width: 100%;
+    min-height: 86px;
+    resize: vertical;
+    border: 1px solid rgba(139, 168, 205, 0.24);
+    border-radius: 14px;
+    padding: 0.82rem 0.95rem;
+    outline: none;
+    color: var(--text);
+    background: rgba(255, 255, 255, 0.78);
+    font: inherit;
+    line-height: 1.6;
+}
+
+.agent-console-composer textarea:focus {
+    border-color: rgba(102, 197, 223, 0.62);
+    box-shadow: 0 0 0 3px rgba(102, 197, 223, 0.13);
+}
+
+.agent-console-side {
+    display: grid;
+    gap: 1rem;
+}
+
+.agent-console-status {
+    display: grid;
+    gap: 0.35rem;
+    padding: 0.85rem;
+    border: 1px solid rgba(139, 168, 205, 0.18);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.54);
+}
+
+.agent-console-status span {
+    color: var(--ink);
+    font-weight: 900;
+}
+
+.agent-console-status small,
+.agent-console-event time,
+.hermes-paths small {
+    color: var(--muted);
+    line-height: 1.55;
+}
+
+.agent-console-status.is-ready {
+    border-color: rgba(74, 222, 128, 0.28);
+    background: rgba(236, 253, 245, 0.78);
+}
+
+.agent-console-status.is-busy {
+    border-color: rgba(244, 207, 114, 0.32);
+    background: rgba(255, 251, 235, 0.72);
+}
+
+.agent-console-status.is-error {
+    border-color: rgba(223, 106, 157, 0.3);
+    background: rgba(255, 235, 244, 0.76);
+}
+
+.agent-console-events {
+    display: grid;
+    gap: 0.52rem;
+    max-height: 220px;
+    overflow: auto;
+}
+
+.agent-console-event {
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1fr);
+    gap: 0.55rem;
+    align-items: start;
+    padding: 0.62rem 0.7rem;
+    border: 1px solid rgba(139, 168, 205, 0.16);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.54);
+}
+
+.agent-console-event span {
+    min-width: 0;
+    color: var(--text);
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+}
+
+.agent-console-event.is-success {
+    border-color: rgba(74, 222, 128, 0.24);
+}
+
+.agent-console-event.is-warning {
+    border-color: rgba(244, 207, 114, 0.28);
+}
+
+.agent-console-event.is-error {
+    border-color: rgba(223, 106, 157, 0.28);
+}
+
+html[data-theme="dark"] .agent-console-messages,
+html[data-theme="dark"] .agent-console-status,
+html[data-theme="dark"] .agent-console-event,
+html[data-theme="dark"] .agent-console-composer textarea {
+    border-color: rgba(177, 205, 238, 0.16);
+    background: rgba(15, 23, 42, 0.56);
+}
+
+html[data-theme="dark"] .agent-console-message {
+    border-color: rgba(177, 205, 238, 0.16);
+    background: rgba(30, 41, 59, 0.78);
+}
+
+html[data-theme="dark"] .agent-console-message.is-user {
+    border-color: rgba(131, 216, 236, 0.28);
+    background: rgba(28, 64, 88, 0.82);
+}
+
+html[data-theme="dark"] .agent-console-message.is-system {
+    color: #fecdd3;
+    border-color: rgba(251, 113, 133, 0.28);
+    background: rgba(80, 28, 48, 0.72);
+}
+
+html[data-theme="dark"] .agent-console-status.is-ready {
+    background: rgba(20, 83, 45, 0.4);
+}
+
+html[data-theme="dark"] .agent-console-status.is-busy {
+    background: rgba(88, 64, 24, 0.42);
+}
+
+html[data-theme="dark"] .agent-console-status.is-error {
+    background: rgba(80, 28, 48, 0.5);
+}
+
+@media (max-width: 980px) {
+    .agent-console-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .agent-console-side {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .agent-console-config-card {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 720px) {
+    .agent-console-hero {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .agent-console-actions,
+    .agent-console-side {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .agent-console-actions .primary-btn,
+    .agent-console-actions .ghost-btn,
+    .agent-console-actions .danger-btn {
+        width: 100%;
+    }
+
+    .agent-console-messages {
+        min-height: 300px;
+        max-height: 52vh;
+    }
+
+    .agent-console-message {
+        width: 100%;
+    }
+
+    .agent-console-composer {
+        grid-template-columns: 1fr;
+    }
+
+    .agent-console-composer .primary-btn {
+        width: 100%;
+    }
+
+    .agent-console-status-card,
+    .agent-console-log-card,
+    .agent-console-config-card {
+        grid-column: 1 / -1;
+    }
+}

@@ -1,0 +1,235 @@
+@media (max-width: 860px) {
+    .room-shell .site-rail {
+        display: grid;
+        top: 0.55rem;
+        left: 0.55rem;
+        bottom: auto;
+        width: 3.35rem;
+        max-height: calc(100vh - 1.1rem);
+        padding: 0.55rem 0.42rem;
+        overflow: auto;
+        border-radius: 16px;
+    }
+
+    .topbar.site-commandbar {
+        top: 0.7rem;
+        left: 0.7rem;
+        right: 0.7rem;
+        min-height: 58px;
+        border-radius: 16px;
+    }
+
+    .page {
+        padding: 5.2rem 0.9rem 1.35rem;
+    }
+
+    .mobile-nav-toggle {
+        border-color: var(--ts-border);
+        color: var(--ts-text);
+        background: rgba(255, 255, 255, 0.08);
+    }
+
+    html[data-theme="light"] .mobile-nav-toggle {
+        color: var(--ts-text);
+        background: rgba(255, 255, 255, 0.68);
+    }
+
+    .nav-actions.site-nav-links {
+        border-color: var(--ts-border);
+        border-radius: var(--ts-radius-lg);
+        background: var(--ts-glass-strong);
+        box-shadow: var(--ts-shadow-md);
+    }
+
+    .nav-actions.site-nav-links .nav-link,
+    .nav-actions.site-nav-links .ghost-btn,
+    .nav-actions.site-nav-links .theme-toggle {
+        border-radius: var(--ts-radius-md);
+    }
+
+    .room-shell .room-weather-card {
+        top: 0.65rem;
+        left: auto;
+        right: 0.7rem;
+        width: min(245px, calc(100vw - 1.4rem));
+    }
+
+    .room-panel {
+        left: auto !important;
+        right: 4.05rem !important;
+        top: auto !important;
+        bottom: 0.85rem !important;
+        width: min(18rem, calc(100vw - 4.9rem));
+        max-width: none;
+        max-height: calc(100dvh - 8.4rem);
+        border-radius: 18px 18px 14px 14px;
+        z-index: 90;
+    }
+
+    .room-chat-panel {
+        left: 50% !important;
+        right: auto !important;
+        width: min(22rem, calc(100vw - 1.5rem));
+        max-height: 38dvh;
+        transform: translateX(-50%);
+    }
+
+    .room-chat-panel .chat-body {
+        height: auto;
+        max-height: 31dvh;
+    }
+
+    .room-chat-panel {
+        padding: 0.5rem;
+        background: var(--ts-surface);
+        color: var(--ts-text);
+    }
+
+    .room-chat-panel .panel-header {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+    }
+
+    .room-chat-panel .panel-title {
+        color: var(--ts-text-strong);
+    }
+
+    .room-chat-panel .room-chat-messages {
+        max-height: 18dvh;
+        margin-bottom: 0.45rem;
+        border-color: var(--ts-border);
+        background: var(--ts-card);
+    }
+
+    .room-chat-panel .chat-input-row {
+        padding: 0.36rem;
+        border: 1px solid var(--ts-border);
+        border-radius: 999px;
+        background: var(--ts-surface-strong);
+        box-shadow: inset 0 1px 8px rgba(0, 0, 0, 0.08);
+    }
+
+    .room-chat-panel .chat-input-row input[type="text"] {
+        min-height: 2.7rem;
+        border: 0;
+        color: var(--ts-text);
+        background: transparent;
+        box-shadow: none;
+    }
+
+    .room-chat-panel .chat-input-row input[type="text"]::placeholder {
+        color: var(--ts-muted);
+        font-size: 1.1rem;
+    }
+
+    .room-chat-panel .chat-input-row .panel-btn {
+        min-height: 2.35rem;
+        border-radius: 999px;
+    }
+
+    .room-shell .room-dock {
+        top: 9.55rem;
+        right: 0.7rem;
+        bottom: auto;
+        left: auto;
+        width: auto;
+        display: grid;
+        gap: 0.62rem;
+        padding: 0;
+        overflow: visible;
+        border: 0;
+        background: transparent;
+        box-shadow: none;
+        backdrop-filter: none;
+        transform: none;
+    }
+
+    .room-shell .panel-toggle-btn {
+        width: 2.75rem;
+        min-width: 2.75rem;
+        height: 2.75rem;
+        min-height: 2.75rem;
+        display: grid;
+        place-items: center;
+        padding: 0;
+        border-radius: 16px;
+        color: var(--ts-text);
+        background: var(--ts-surface-strong);
+        box-shadow: var(--ts-shadow-md);
+        backdrop-filter: blur(12px) saturate(1.06);
+    }
+
+    .room-shell .panel-toggle-btn:active {
+        transform: scale(0.96);
+    }
+
+    .room-shell .panel-toggle-btn.is-active {
+        color: var(--ts-text-strong);
+        background: var(--ts-card-hover);
+    }
+
+    .room-shell .dock-icon {
+        display: block;
+        font-size: 1.32rem;
+        font-weight: 900;
+        line-height: 1;
+    }
+
+    .room-shell .dock-label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+    }
+}
+
+@media (min-width: 861px) {
+    .topbar.site-commandbar {
+        display: none;
+    }
+
+    .page {
+        padding-top: clamp(1rem, 3vw, 2rem);
+    }
+}
+
+@media (max-width: 460px) {
+    .topbar.site-commandbar {
+        left: 0.55rem;
+        right: 0.55rem;
+    }
+
+    .page {
+        padding-inline: 0.68rem;
+    }
+
+    .room-shell .room-weather-card {
+        top: 0.55rem;
+        left: auto;
+        right: 0.55rem;
+        width: min(225px, calc(100vw - 1.1rem));
+    }
+
+    .room-shell .room-dock {
+        top: 12.65rem;
+        right: 0.55rem;
+    }
+
+    .room-panel {
+        right: 3.85rem !important;
+        width: min(17rem, calc(100vw - 4.55rem));
+    }
+
+    .room-chat-panel {
+        left: 50% !important;
+        right: auto !important;
+        width: min(21rem, calc(100vw - 1.1rem));
+        transform: translateX(-50%);
+    }
+}

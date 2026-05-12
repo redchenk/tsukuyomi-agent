@@ -1,0 +1,14 @@
+[[permission]]
+identifier = "hermes-runtime"
+description = "Allows the app to prepare, start, stop, clean up and call the local Hermes runtime."
+
+[permission.commands]
+allow = [
+  "hermes_prepare",
+  "hermes_status",
+  "hermes_start",
+  "hermes_stop",
+  "hermes_cleanup",
+  "hermes_request"
+]
+deny = []

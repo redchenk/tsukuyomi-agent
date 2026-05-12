@@ -1,0 +1,7 @@
+[[permission]]
+identifier = "open-desktop-pet"
+description = "Allows the main window to open the desktop pet window."
+
+[permission.commands]
+allow = ["open_desktop_pet"]
+deny = []
