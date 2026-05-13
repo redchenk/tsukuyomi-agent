@@ -12,6 +12,11 @@ const AGENT_KEYWORDS = [
   /(图片理解|视觉|识图|文件|目录|代码仓库|自动完成)/u
 ];
 
+const COMPUTER_CONTROL_KEYWORDS = [
+  /(操控|控制|操作|打开|关闭|点击|移动|复制|粘贴|删除|运行|执行|终端|命令|文件|文件夹|键盘|鼠标|窗口|应用|浏览器|截屏|截图)/u,
+  /(\bcomputer\b|\bcontrol\b|\boperate\b|\bopen\b|\bclose\b|\bclick\b|\bmove\b|\bcopy\b|\bpaste\b|\bdelete\b|\bterminal\b|\bshell\b|\bkeyboard\b|\bmouse\b|\bwindow\b|\bbrowser\b|\bscreenshot\b)/i
+];
+
 function joinText(request = {}) {
   return [
     request.kind,
@@ -35,13 +40,15 @@ export function classifyTask(request = {}) {
     request.requiresPlanning ||
     request.requiresWeb ||
     request.requiresVision ||
-    request.requiresFileAccess
+    request.requiresFileAccess ||
+    request.requiresComputerControl
   ) {
     return 'agent';
   }
 
   const text = joinText(request);
   if (MEMORY_KEYWORDS.some((pattern) => pattern.test(text))) return 'memory';
+  if (COMPUTER_CONTROL_KEYWORDS.some((pattern) => pattern.test(text))) return 'agent';
   if (AGENT_KEYWORDS.some((pattern) => pattern.test(text))) return 'agent';
   return 'chat';
 }

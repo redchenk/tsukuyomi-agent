@@ -13,6 +13,7 @@ import {
   statusLabel
 } from '../../services/messageRouter';
 import { readJson, writeJson } from '../../services/room/roomStorage';
+import { SOUL_USER_MESSAGE_EVENT } from '../../services/room/yachiyoSoul';
 import { getLocalMemoryUserKey, saveLocalMemory, searchLocalMemories } from '../../services/room/localMemory';
 import { saveTaskRecord } from '../../services/tasks/taskStorage';
 
@@ -706,6 +707,39 @@ export function useRoomChat({ live2d }) {
     emit(CHAT_HISTORY_EVENT).catch(() => {});
   }
 
+  function persistAssistantMessage(message, options = {}) {
+    const entry = addMessage('assistant', message, {
+      mode: options.mode || 'soul',
+      status: options.status || 'success',
+      metadata: options.metadata || { source: 'yachiyo-soul' }
+    });
+    const history = readJson(CHAT_HISTORY_KEY, []);
+    writeJson(CHAT_HISTORY_KEY, [
+      ...history,
+      {
+        role: 'assistant',
+        content: entry.content,
+        createdAt: entry.createdAt,
+        mode: entry.mode,
+        status: entry.status,
+        metadata: entry.metadata
+      }
+    ].slice(-24));
+    broadcastHistoryUpdate();
+    return entry;
+  }
+
+  function addProactiveMessage(message, options = {}) {
+    return persistAssistantMessage(message, {
+      mode: options.mode || 'soul',
+      status: options.status || 'success',
+      metadata: {
+        source: 'yachiyo-soul',
+        ...(options.metadata || {})
+      }
+    });
+  }
+
   async function attachImage(file) {
     if (!file) return;
     if (!/^image\//.test(file.type)) {
@@ -801,6 +835,14 @@ export function useRoomChat({ live2d }) {
       const settings = readJson('roomLLMSettings', {});
       const conversation = readJson(CHAT_HISTORY_KEY, []).slice(-12);
       const hermesSettings = readJson('roomHermesSettings', { fallbackEnabled: true });
+      window.dispatchEvent(new CustomEvent(SOUL_USER_MESSAGE_EVENT, {
+        detail: {
+          text: message,
+          hasImage: Boolean(image),
+          mode: route.type,
+          createdAt: userMessage.createdAt
+        }
+      }));
       const routeResult = await routeMessage({
         text: message,
         image,
@@ -1115,6 +1157,7 @@ export function useRoomChat({ live2d }) {
     imageAttachment,
     messageListRef,
     addMessage,
+    addProactiveMessage,
     setMessageMode,
     applyChatDraft,
     consumePendingDraft,

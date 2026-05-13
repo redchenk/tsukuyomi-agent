@@ -89,7 +89,7 @@ jobs:
         run: |
           APP="src-tauri/target/release/bundle/macos/Tsukuyomi Space.app"
           DMG_DIR="src-tauri/target/release/bundle/dmg"
-          DMG="${DMG_DIR}/Tsukuyomi Space_0.1.0_aarch64.dmg"
+          DMG="${DMG_DIR}/Tsukuyomi Space_0.1.1_aarch64.dmg"
           SIGNED_APP="${RUNNER_TEMP}/Tsukuyomi Space.app"
           ditto --norsrc "$APP" "$SIGNED_APP"
           codesign --force --deep --sign - "$SIGNED_APP"
@@ -160,7 +160,7 @@ jobs:
           path: ios/
 
   release:
-    name: Release 0.1.0
+    name: Release 0.1.1
     runs-on: ubuntu-latest
     needs:
       - web
@@ -175,33 +175,34 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p release-files
-          cp release-artifacts/tsukuyomi-space-android-apks/debug/app-debug.apk release-files/tsukuyomi-space-app-0.1.0-android-debug.apk
-          cp release-artifacts/tsukuyomi-space-android-apks/release/app-release-unsigned.apk release-files/tsukuyomi-space-app-0.1.0-android-release-unsigned.apk
-          cp release-artifacts/tsukuyomi-space-desktop-windows-latest/nsis/*setup.exe release-files/tsukuyomi-space-app-0.1.0-windows-setup.exe
-          cp release-artifacts/tsukuyomi-space-desktop-macos-latest/dmg/*.dmg release-files/tsukuyomi-space-app-0.1.0-macos-aarch64.dmg
-          cp release-artifacts/tsukuyomi-space-ios-ipa/tsukuyomi-space-app-ios-unsigned.ipa release-files/tsukuyomi-space-app-0.1.0-ios-unsigned.ipa
-          (cd release-artifacts/tsukuyomi-space-ios-project && zip -qry "$GITHUB_WORKSPACE/release-files/tsukuyomi-space-app-0.1.0-ios-project.zip" .)
-          (cd release-artifacts/tsukuyomi-space-web-dist && zip -qry "$GITHUB_WORKSPACE/release-files/tsukuyomi-space-app-0.1.0-web-dist.zip" .)
+          cp release-artifacts/tsukuyomi-space-android-apks/debug/app-debug.apk release-files/tsukuyomi-space-app-0.1.1-android-debug.apk
+          cp release-artifacts/tsukuyomi-space-android-apks/release/app-release-unsigned.apk release-files/tsukuyomi-space-app-0.1.1-android-release-unsigned.apk
+          cp release-artifacts/tsukuyomi-space-desktop-windows-latest/nsis/*setup.exe release-files/tsukuyomi-space-app-0.1.1-windows-setup.exe
+          cp release-artifacts/tsukuyomi-space-desktop-macos-latest/dmg/*.dmg release-files/tsukuyomi-space-app-0.1.1-macos-aarch64.dmg
+          cp release-artifacts/tsukuyomi-space-ios-ipa/tsukuyomi-space-app-ios-unsigned.ipa release-files/tsukuyomi-space-app-0.1.1-ios-unsigned.ipa
+          (cd release-artifacts/tsukuyomi-space-ios-project && zip -qry "$GITHUB_WORKSPACE/release-files/tsukuyomi-space-app-0.1.1-ios-project.zip" .)
+          (cd release-artifacts/tsukuyomi-space-web-dist && zip -qry "$GITHUB_WORKSPACE/release-files/tsukuyomi-space-app-0.1.1-web-dist.zip" .)
           ls -lh release-files
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.1.0
-          name: 0.1.0
+          tag_name: v0.1.1
+          name: 0.1.1
           target_commitish: main
           body: |
-            Tsukuyomi Space App 0.1.0
+            Tsukuyomi Space App 0.1.1
 
-            Fixes:
-            - Syncs the latest TTS behavior from tsukuyomi-space.
-            - Local GPT-SoVITS playback now cleans stage/action text, translates replies to natural Japanese with the configured LLM, then plays through localhost:9880.
-            - MiMo TTS requests now use language-aware read instructions matching tsukuyomi-space.
-            - Mobile room layout now follows tsukuyomi-space: left rail navigation, right-side icon dock, bottom floating chat panel and adjusted weather card/panel placement.
-            - Keeps the music module removed from the app while preserving room, pet, LLM and TTS features.
-            - Includes full release artifacts for Android, iOS, macOS, Windows and Web.
+            更新内容：
+            - 新增“八千代灵魂”主动陪伴：长时间无操作时会主动关怀，识别低落情绪后优先安慰，并可播放本地合成的舒缓背景音。
+            - 新增数据安全白名单与电脑操控总开关：默认关闭操控电脑能力，Hermes 只在明确允许的范围内处理 agent 类任务。
+            - 新增内置 Hermes 一键更新能力：桌面端优先使用应用自有 Hermes runtime，可在设置中更新到最新版本。
+            - 优化 Hermes 路由：简单对话继续走前端直连 LLM，记忆整理和 agent 类能力交给 Hermes；未部署 Hermes 时仍可正常聊天。
+            - 优化 Live2D/桌宠资源生命周期，降低桌宠模式资源占用，并改善页面切换后的 Live2D 恢复稳定性。
+            - 保留现有 TTS 能力：服务商 TTS 与本地 GPT-SoVITS 模式继续可用。
+            - 包含 Android、iOS、macOS、Windows 与 Web 全平台构件。
 
-            Notes:
-            - Android release APK is unsigned and needs signing for distribution.
-            - iOS IPA is unsigned and still requires Apple signing/provisioning or a sideloading resign workflow for normal device installs.
+            说明：
+            - Android release APK 为未签名版本，正式分发前需要自行签名。
+            - iOS IPA 为未签名版本，普通设备安装仍需要 Apple 签名、描述文件或重签流程。
           files: release-files/*
           overwrite_files: true
           fail_on_unmatched_files: true

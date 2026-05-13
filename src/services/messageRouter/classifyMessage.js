@@ -14,6 +14,7 @@ export function buildAgentRouteRequest(text = '', image = null, mode = 'auto') {
   const requiresWeb = textIncludes(/(搜索|查找|查一下|最新|新闻|网页|官网|联网|web|search|browse)/i, rawText);
   const requiresPlanning = textIncludes(/(计划|规划|步骤|工作流|拆解|方案|plan|workflow)/i, rawText);
   const requiresTools = textIncludes(/(工具|调用|执行|agent|tool|execute|run)/i, rawText);
+  const requiresComputerControl = textIncludes(/(操控|控制|操作|打开|关闭|点击|移动|复制|粘贴|删除|运行|执行|终端|命令|文件|文件夹|键盘|鼠标|窗口|应用|浏览器|截屏|截图|\bcomputer\b|\bcontrol\b|\boperate\b|\bopen\b|\bclose\b|\bclick\b|\bterminal\b|\bshell\b|\bkeyboard\b|\bmouse\b|\bwindow\b|\bbrowser\b|\bscreenshot\b)/i, rawText);
 
   return {
     message: content || rawText,
@@ -21,7 +22,8 @@ export function buildAgentRouteRequest(text = '', image = null, mode = 'auto') {
     requiresVision: normalizedMode === 'vision' || requiresVision,
     requiresWeb: normalizedMode === 'search' || requiresWeb,
     requiresPlanning: normalizedMode === 'agent' || requiresPlanning,
-    requiresTools: normalizedMode === 'agent' || normalizedMode === 'search' || requiresTools
+    requiresTools: normalizedMode === 'agent' || normalizedMode === 'search' || requiresTools || requiresComputerControl,
+    requiresComputerControl
   };
 }
 

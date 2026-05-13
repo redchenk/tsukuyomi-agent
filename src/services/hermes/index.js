@@ -42,5 +42,6 @@ export {
   startHermesRuntime,
   stopHermesRuntime,
   syncHermesRuntime,
+  updateHermesRuntime,
   waitForHermesRuntime
 } from './runtime';

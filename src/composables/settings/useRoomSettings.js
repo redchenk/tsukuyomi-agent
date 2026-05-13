@@ -9,6 +9,12 @@ import {
 import { applyLive2DModelSettings } from '../../services/room/live2dBridge';
 import { getLocalMemoryUserKey } from '../../services/room/localMemory';
 import {
+  COMPUTER_CONTROL_WHITELIST,
+  DATA_ACCESS_WHITELIST,
+  loadSoulSettings,
+  saveSoulSettings
+} from '../../services/room/yachiyoSoul';
+import {
   DEFAULT_GPT_SOVITS_GPT_WEIGHT,
   DEFAULT_GPT_SOVITS_SOVITS_WEIGHT,
   GPT_SOVITS_LANGUAGE_OPTIONS,
@@ -61,6 +67,7 @@ export function useRoomSettings(props = {}) {
     toolAllowlist: '',
     tools: []
   });
+  const soul = reactive(loadSoulSettings());
   
   const roomUser = computed(() => storedUser.value || (props.user?.id && localStorage.getItem('tsukuyomi_token') ? props.user : null));
   const visitorKey = computed(() => {
@@ -652,6 +659,7 @@ export function useRoomSettings(props = {}) {
     loadKnowledgeSettings();
     Object.assign(mcp, { ...mcp, ...readJson('roomMCPSettings', {}) });
     if (!Array.isArray(mcp.tools)) mcp.tools = [];
+    Object.assign(soul, loadSoulSettings());
     loadMemoryCount();
     if (memory.managerOpen) loadVisibleMemories();
     loadHermesSettings();
@@ -1189,6 +1197,16 @@ export function useRoomSettings(props = {}) {
     if (showMessage) showToast(settings.enabled ? '智能体后台设置已保存' : '智能体后台已关闭');
     return settings;
   }
+
+  function saveSoul(showMessage = true) {
+    const settings = saveSoulSettings(soul);
+    Object.assign(soul, settings);
+    if (showMessage) {
+      showToast(settings.enabled ? '八千代灵魂设置已保存' : '八千代灵魂已关闭');
+    }
+    syncHermesQuietly();
+    return settings;
+  }
   
   async function refreshHermes() {
     const settings = saveHermes(false);
@@ -1240,6 +1258,26 @@ export function useRoomSettings(props = {}) {
     }
   }
 
+  async function updateHermes() {
+    saveSoul(false);
+    const settings = saveHermes(false);
+    openTestDialog('hermes', 'loading', '更新 Hermes Agent', '正在下载并安装最新 Hermes。更新过程中会暂时停止本应用管理的 Hermes 进程...', '');
+    try {
+      const snapshot = await HermesRuntimeManager.update(settings);
+      openTestDialog(
+        'hermes',
+        snapshot.running || snapshot.available || snapshot.status === 'prepared' ? 'success' : 'warning',
+        '更新 Hermes Agent',
+        snapshot.message || 'Hermes 已更新到最新版本。',
+        snapshot.installPath ? `当前 Hermes：${snapshot.installPath}` : '已优先使用应用数据目录里的最新 Hermes。'
+      );
+      showToast(snapshot.running || snapshot.available ? 'Hermes 已更新并启动' : 'Hermes 已更新');
+    } catch (error) {
+      openTestDialog('hermes', 'error', '更新 Hermes Agent', '更新失败。', error.message || String(error));
+      showToast(`Hermes 更新失败：${error.message || error}`);
+    }
+  }
+
   onMounted(loadSettings);
 
   return {
@@ -1258,6 +1296,9 @@ export function useRoomSettings(props = {}) {
     knowledge,
     mcp,
     hermes,
+    soul,
+    DATA_ACCESS_WHITELIST,
+    COMPUTER_CONTROL_WHITELIST,
     memoryModeLabel,
     memoryLocationText,
     hermesStatusLabel,
@@ -1298,10 +1339,12 @@ export function useRoomSettings(props = {}) {
     saveMCP,
     testMCPWithDialog,
     saveHermes,
+    saveSoul,
     refreshHermes,
     syncHermes,
     stopHermes,
     cleanupHermes,
+    updateHermes,
     memoryTypeLabel
   };
 }

@@ -14,6 +14,9 @@ const {
   testDialog,
   mcp,
   hermes,
+  soul,
+  DATA_ACCESS_WHITELIST,
+  COMPUTER_CONTROL_WHITELIST,
   hermesStatusLabel,
   hermesStatusHint,
   loadSettings,
@@ -24,10 +27,12 @@ const {
   saveMCP,
   testMCPWithDialog,
   saveHermes,
+  saveSoul,
   refreshHermes,
   syncHermes,
   stopHermes,
-  cleanupHermes
+  cleanupHermes,
+  updateHermes
 } = useRoomSettings(props);
 </script>
 
@@ -49,10 +54,15 @@ const {
     <section class="room-advanced-settings-grid advanced-settings-grid">
       <AgentSettingsSection
         :hermes="hermes"
+        :soul="soul"
+        :data-access-whitelist="DATA_ACCESS_WHITELIST"
+        :computer-control-whitelist="COMPUTER_CONTROL_WHITELIST"
         :status-label="hermesStatusLabel"
         :status-hint="hermesStatusHint"
         @save="saveHermes"
+        @save-soul="saveSoul"
         @sync="syncHermes"
+        @update="updateHermes"
         @refresh="refreshHermes"
         @stop="stopHermes"
         @cleanup="cleanupHermes"

@@ -5,6 +5,7 @@ import { useRoomNote } from './useRoomNote';
 import { useRoomPanels } from './useRoomPanels';
 import { useRoomProfile } from './useRoomProfile';
 import { useRoomWorld } from './useRoomWorld';
+import { createYachiyoSoul } from '../../services/room/yachiyoSoul';
 
 export function useRoomState() {
   const loading = reactive({
@@ -23,6 +24,7 @@ export function useRoomState() {
   const suspendedForPetMode = ref(false);
   let initRequestId = 0;
   let needsActivationCheck = false;
+  let soul = null;
 
   function waitForRoomRenderFrame() {
     if (typeof window === 'undefined') return Promise.resolve();
@@ -107,6 +109,8 @@ export function useRoomState() {
   }
 
   function destroy() {
+    soul?.destroy?.();
+    soul = null;
     world.destroyRoomWorld();
     chat.destroy();
     live2d.destroy();
@@ -116,6 +120,8 @@ export function useRoomState() {
   onMounted(() => {
     window.addEventListener(petModeEventName, onPetModeEnter);
     window.addEventListener(petModeLeaveEventName, onPetModeLeave);
+    soul = createYachiyoSoul({ chat, panels });
+    soul.start();
     openChatForPendingDraft();
   });
   onActivated(async () => {

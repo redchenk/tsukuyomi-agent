@@ -369,9 +369,9 @@ fn find_existing_hermes(app: &AppHandle, paths: &HermesPaths, process: &Resolved
         };
     }
 
-    for resolution in bundled_hermes_resolutions(app)
+    for resolution in app_owned_hermes_resolutions(paths)
         .into_iter()
-        .chain(app_owned_hermes_resolutions(paths))
+        .chain(bundled_hermes_resolutions(app))
     {
         return resolution;
     }
@@ -906,6 +906,16 @@ fn current_child_status(
     }
 }
 
+fn stop_managed_hermes_process(manager: &State<'_, HermesManager>) -> Result<bool, String> {
+    let mut guard = manager.child.lock().map_err(|err| err.to_string())?;
+    if let Some(mut child) = guard.take() {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Ok(true);
+    }
+    Ok(false)
+}
+
 #[tauri::command]
 fn hermes_prepare(
     app: AppHandle,
@@ -1146,6 +1156,46 @@ fn hermes_cleanup(
 }
 
 #[tauri::command]
+fn hermes_update(
+    app: AppHandle,
+    manager: State<'_, HermesManager>,
+    config: Value,
+    process: Option<HermesProcessOptions>,
+) -> Result<HermesSnapshot, String> {
+    let process = ResolvedHermesProcess::from_options(process);
+    let (paths, _) = prepare_hermes_config(&app, config, &process)?;
+    let stopped = stop_managed_hermes_process(&manager)?;
+    install_app_owned_hermes(&paths)?;
+    let resolved = find_existing_hermes(&app, &paths, &process);
+    if !resolved.installed {
+        return Err("Hermes 更新完成后仍未找到可执行文件".into());
+    }
+    let available = local_http_reachable(&process.health_url);
+    let snapshot = snapshot(
+        if available { "running" } else { "prepared" },
+        if stopped {
+            if available {
+                "Hermes 已更新到最新版本，外部服务仍可访问"
+            } else {
+                "Hermes 已更新到最新版本，请重新启动智能体后台"
+            }
+        } else if available {
+            "Hermes 已更新到最新版本，服务可访问"
+        } else {
+            "Hermes 已更新到最新版本"
+        },
+        &paths,
+        &process,
+        available,
+        available,
+        false,
+        None,
+    );
+    write_runtime_state(&paths, &snapshot)?;
+    Ok(snapshot)
+}
+
+#[tauri::command]
 fn hermes_request(
     process: Option<HermesProcessOptions>,
     path: String,
@@ -1247,6 +1297,7 @@ pub fn run() {
             hermes_start,
             hermes_stop,
             hermes_cleanup,
+            hermes_update,
             hermes_request
         ])
         .run(tauri::generate_context!())

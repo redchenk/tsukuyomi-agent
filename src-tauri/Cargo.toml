@@ -1,6 +1,6 @@
 [package]
 name = "tsukuyomi-space-app"
-version = "0.1.0"
+version = "0.1.1"
 description = "Standalone Tsukuyomi Room AI Agent app"
 authors = ["Tsukuyomi Space"]
 edition = "2021"

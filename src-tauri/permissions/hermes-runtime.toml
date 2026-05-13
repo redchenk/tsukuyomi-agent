@@ -9,6 +9,7 @@ allow = [
   "hermes_start",
   "hermes_stop",
   "hermes_cleanup",
+  "hermes_update",
   "hermes_request"
 ]
 deny = []

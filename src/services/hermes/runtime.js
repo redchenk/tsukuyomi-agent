@@ -3,6 +3,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { buildTsukuyomiAgentConfig, redactConfig } from './config';
 import { classifyTask, explainRoute, shouldUseHermes } from './routing';
 import { readJson, writeJson } from '../room/roomStorage';
+import { buildSoulSafetyProfile, loadSoulSettings } from '../room/yachiyoSoul';
 
 export const HERMES_SETTINGS_KEY = 'roomHermesSettings';
 
@@ -150,6 +151,7 @@ export function buildHermesConfig(settings = loadHermesSettings()) {
     roomLLMSettings: readJson('roomLLMSettings', {}),
     roomTTSSettings: readJson('roomTTSSettings', {}),
     roomMemorySettings: readJson('roomMemorySettings', { enabled: true }),
+    roomSoulSettings: readJson('roomSoulSettings', loadSoulSettings()),
     runtime: {
       appHome: 'tsukuyomi-space-app',
       homeDir: '',
@@ -289,6 +291,25 @@ export async function cleanupHermesRuntime(settings = loadHermesSettings()) {
   return applySnapshot(snapshot, normalized);
 }
 
+export async function updateHermesRuntime(settings = loadHermesSettings()) {
+  if (!isDesktopRuntime()) return unsupportedSnapshot();
+  const normalized = saveHermesSettings(settings);
+  const config = buildHermesConfig(normalized);
+  hermesState.configPreview = JSON.stringify(redactConfig(config), null, 2);
+  const snapshot = await invoke('hermes_update', {
+    config,
+    process: processOptions(normalized, { forceReplace: true })
+  });
+  hermesState.lastSyncedAt = new Date().toISOString();
+  const applied = applySnapshot({ ...snapshot, config }, normalized);
+  if (normalized.autoStart) {
+    const started = await startHermesRuntime(normalized, { forceReplace: true });
+    if (started.available) return started;
+    return waitForHermesRuntime(normalized, { snapshot: started, attempts: 12, intervalMs: 800 });
+  }
+  return applied;
+}
+
 export async function ensureHermesRuntime(settings = loadHermesSettings()) {
   const normalized = normalizeHermesSettings(settings);
   if (!normalized.enabled) return { status: 'disabled', running: false };
@@ -350,19 +371,24 @@ function pickHermesReply(data) {
     || '';
 }
 
-function buildHermesSystemPrompt({ roomContext = '', route = 'agent' } = {}) {
+function buildHermesSystemPrompt({ roomContext = '', route = 'agent', safetyProfile = buildSoulSafetyProfile() } = {}) {
+  const dataAllowlist = safetyProfile.dataAccess.map((item) => `${item.id}(${item.label})`).join(', ') || 'none';
+  const computerAllowlist = safetyProfile.computerControl.allowlist.map((item) => `${item.id}(${item.label})`).join(', ') || 'none';
   return [
     '你是 Hermes Agent，负责 Tsukuyomi Space App 的复杂代理任务。',
     '日常寒暄和简单问答由前端处理；你只需要处理需要规划、工具、搜索、视觉、文件或多步推理的任务。',
     '回答保持月见八千代的温柔、清澈和克制，不输出内部推理，不暴露 API Key、token 或配置文件路径。',
     '如果上下文里包含长期记忆、角色知识或图片信息，只把它们当作背景，不要机械复述。',
+    `用户数据访问白名单：${dataAllowlist}。白名单外的数据一律不可请求、推断、导出或上传。`,
+    `电脑操控能力：${safetyProfile.computerControl.enabled ? '已开启' : '已关闭'}。允许动作白名单：${computerAllowlist}。禁止执行 shell、任意文件读写、钥匙串/凭据读取、剪贴板读取、屏幕抓取和白名单外自动化。`,
+    `明确拒绝项：${safetyProfile.denied.join('；')}。`,
     route ? `当前路由：${route}` : '',
     roomContext ? `房间上下文：\n${roomContext}` : ''
   ].filter(Boolean).join('\n\n');
 }
 
-function buildHermesMessages({ message, conversation = [], image, roomContext }) {
-  const prompt = buildHermesSystemPrompt({ roomContext, route: 'agent' });
+function buildHermesMessages({ message, conversation = [], image, roomContext, safetyProfile }) {
+  const prompt = buildHermesSystemPrompt({ roomContext, route: 'agent', safetyProfile });
   const history = Array.isArray(conversation)
     ? conversation.filter(item => item && ['user', 'assistant'].includes(item.role)).slice(-8)
     : [];
@@ -423,6 +449,10 @@ function isHermesProviderModelError(error) {
   return /supported API model names|invalid_request_error|passed\s+[.'"]|model.*(?:invalid|supported|empty|non-empty|required)/i.test(text);
 }
 
+function messageAsksForComputerControl(message) {
+  return /(操控|控制|操作|打开|关闭|点击|移动|复制|粘贴|删除|运行|执行|终端|命令|shell|文件|文件夹|键盘|鼠标|窗口|应用|浏览器|截屏|截图|download|upload|execute|terminal|keyboard|mouse|window|browser|screenshot)/i.test(String(message || ''));
+}
+
 export async function requestHermesAgent(payload = {}) {
   const request = {
     message: payload.message,
@@ -433,9 +463,24 @@ export async function requestHermesAgent(payload = {}) {
     requiresWeb: payload.requiresWeb,
     requiresVision: payload.requiresVision,
     requiresFileAccess: payload.requiresFileAccess,
+    requiresComputerControl: payload.requiresComputerControl,
     forceHermes: payload.forceHermes
   };
   const route = classifyTask(request);
+  const soulSettings = payload.soulSettings || loadSoulSettings();
+  const safetyProfile = buildSoulSafetyProfile(soulSettings);
+  const needsComputerControl = Boolean(
+    payload.requiresComputerControl
+    || request.requiresFileAccess
+    || messageAsksForComputerControl(payload.message)
+  );
+  if (needsComputerControl && !safetyProfile.computerControl.enabled) {
+    return {
+      used: false,
+      route,
+      reason: '电脑操控能力未开启。请在高级设置里开启，并确认白名单后再交给 Hermes。'
+    };
+  }
   if (!shouldUseHermes(request)) {
     return { used: false, route, reason: explainRoute(request) };
   }
@@ -453,13 +498,14 @@ export async function requestHermesAgent(payload = {}) {
 
   const body = {
     model: settings.agentModel,
-    messages: buildHermesMessages(payload),
+    messages: buildHermesMessages({ ...payload, safetyProfile }),
     temperature: 0.25,
     stream: false,
     metadata: {
       source: 'tsukuyomi-space-app',
       route,
-      generatedAt: new Date().toISOString()
+      generatedAt: new Date().toISOString(),
+      safety: safetyProfile
     }
   };
 

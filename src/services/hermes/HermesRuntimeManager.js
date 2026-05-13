@@ -9,6 +9,7 @@ import {
   startHermesRuntime,
   stopHermesRuntime,
   syncHermesRuntime,
+  updateHermesRuntime,
   waitForHermesRuntime
 } from './runtime';
 
@@ -116,6 +117,10 @@ export const HermesRuntimeManager = {
 
   cleanup(settings = loadHermesSettings()) {
     return withStatus(() => cleanupHermesRuntime(settings));
+  },
+
+  update(settings = loadHermesSettings()) {
+    return withStatus(() => updateHermesRuntime(settings));
   },
 
   mapStatus: mapHermesStatus
